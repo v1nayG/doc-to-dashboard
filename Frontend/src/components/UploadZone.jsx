@@ -25,11 +25,16 @@ export default function UploadZone({ onUpload, isLoading }) {
     onDropAccepted: () => setDragActive(false),
     accept: {
       'application/pdf': ['.pdf'],
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'],
       'text/csv': ['.csv'],
       'text/plain': ['.txt'],
       'application/json': ['.json'],
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
       'application/vnd.ms-excel': ['.xls'],
+      'image/png': ['.png'],
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/webp': ['.webp'],
     },
     maxSize: 20 * 1024 * 1024,
     maxFiles: 5,
@@ -82,7 +87,7 @@ export default function UploadZone({ onUpload, isLoading }) {
 
         <div className="upload-zone-foot">
           <div className="upload-formats">
-            {['PDF', 'XLSX', 'XLS', 'CSV', 'TXT', 'JSON'].map(type => (
+            {['PDF', 'DOCX', 'PPTX', 'XLSX', 'XLS', 'CSV', 'TXT', 'JSON', 'PNG', 'JPG', 'WEBP'].map(type => (
               <span key={type} className="format-tag">{type}</span>
             ))}
           </div>

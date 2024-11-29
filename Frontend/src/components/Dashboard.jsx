@@ -179,9 +179,13 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
             )}
           </div>
           <h2>{currentData.title || 'Generated Dashboard'}</h2>
-          {currentData.fileName && (
+          {currentData.sourceFiles?.length > 1 ? (
+            <p title={currentData.sourceFiles.join(', ')}>
+              Merged {currentData.sourceFiles.length} files: {currentData.sourceFiles.join(' · ')}
+            </p>
+          ) : currentData.fileName ? (
             <p>{currentData.fileName}</p>
-          )}
+          ) : null}
         </div>
         <div className="dashboard-actions">
           {onSwitchToChat && (

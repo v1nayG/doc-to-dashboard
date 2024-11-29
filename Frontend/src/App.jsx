@@ -153,11 +153,12 @@ export default function App() {
           const addedHistory = uploadedDocuments.filter(document => document._id).map(document => ({
             _id: document._id,
             fileName: document.fileName,
-            fileType: document.fileName?.split('.').pop()?.toLowerCase(),
+            fileType: document.sourceFiles?.length > 1 ? 'multi' : document.fileName?.split('.').pop()?.toLowerCase(),
             dashboardData: {
               title: document.title,
               document_type: document.document_type,
               summary: document.summary,
+              sourceFiles: document.sourceFiles,
             },
           }))
           setHistory(previous => [...addedHistory, ...previous.filter(item => !addedHistory.some(added => added._id === item._id))])

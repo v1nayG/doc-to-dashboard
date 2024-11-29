@@ -20,12 +20,12 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-    const allowed = ['.pdf', '.xlsx', '.xls', '.csv', '.txt', '.json'];
+    const allowed = ['.pdf', '.docx', '.pptx', '.xlsx', '.xls', '.csv', '.txt', '.json', '.png', '.jpg', '.jpeg', '.webp'];
     const ext = path.extname(file.originalname).toLowerCase();
     if (allowed.includes(ext)) {
         cb(null, true);
     } else {
-        cb(new Error('Unsupported file type. Please upload PDF, Excel, or CSV files.'));
+        cb(new Error('Unsupported file type. Please upload PDF, DOCX, PPTX, Excel, CSV, TXT, JSON, or image (PNG/JPG/WEBP) files.'));
     }
 };
 

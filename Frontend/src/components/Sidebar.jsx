@@ -2,7 +2,9 @@ import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Clock, FileText, Plus, Search, Trash2 } from 'lucide-react'
 
-const getFileExt = (name = '') => {
+const getFileExt = (doc) => {
+  if (doc?.fileType === 'multi' || doc?.dashboardData?.sourceFiles?.length > 1) return 'MULTI'
+  const name = typeof doc === 'string' ? doc : (doc?.fileName || '')
   const ext = name.split('.').pop()?.toUpperCase()
   return ext || 'DOC'
 }
@@ -133,7 +135,7 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
 
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                     <div className="history-ext-badge">
-                      {getFileExt(doc.fileName)}
+                      {getFileExt(doc)}
                     </div>
 
                     <div style={{ flex: 1, minWidth: 0 }}>

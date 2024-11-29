@@ -124,11 +124,10 @@ const pickDocumentType = (types) => {
  * @returns {string}
  */
 const mergeSummaries = (summaries) => {
-  const unique = [...new Set(summaries.filter(Boolean))];
+  const unique = [...new Set(summaries.map(s => String(s || '').trim()).filter(Boolean))];
   if (unique.length === 0) return '';
   if (unique.length === 1) return unique[0];
-  // Take first summary + append unique insights from others
-  return unique[0];
+  return unique.slice(0, 3).join(' ');
 };
 
 /**
@@ -183,9 +182,50 @@ const mergeDashboards = (settledResults, fileName = '') => {
   return { dashboard: merged, failedSections, totalSections: settledResults.length };
 };
 
+/**
+ * Merge dashboards extracted from multiple uploaded files into one unified dashboard.
+ *
+ * @param {Array<Object>} dashboards
+ * @param {string[]} sourceFiles
+ * @returns {Object}
+ */
+const mergeBatchDashboards = (dashboards, sourceFiles = []) => {
+  const valid = (dashboards || []).filter(Boolean);
+  if (valid.length === 0) {
+    throw new Error('All uploaded files failed to process.');
+  }
+
+  const kpiArrays = valid.map(d => d.kpis || []);
+  const chartArrays = valid.map(d => d.charts || []);
+  const tableArrays = valid.map(d => d.tables || []);
+  const docTypes = valid.map(d => d.document_type).filter(Boolean);
+  const summaries = valid.map(d => d.summary).filter(Boolean);
+  const titles = valid.map(d => d.title).filter(Boolean);
+
+  const uniqueTypes = [...new Set(docTypes.filter(t => t !== 'Other'))];
+  const documentType = uniqueTypes.length > 1
+    ? 'Combined Analysis'
+    : pickDocumentType(docTypes);
+
+  const count = sourceFiles.length || valid.length;
+  const baseTitle = titles[0] || 'Combined Analysis';
+  const title = valid.length > 1 ? `${baseTitle} (${count} files)` : baseTitle;
+
+  return {
+    document_type: documentType,
+    title,
+    summary: mergeSummaries(summaries),
+    kpis: mergeKPIs(kpiArrays),
+    charts: mergeCharts(chartArrays),
+    tables: mergeTables(tableArrays),
+    sourceFiles: [...sourceFiles],
+  };
+};
+
 module.exports = {
   mergeKPIs,
   mergeCharts,
   mergeTables,
-  mergeDashboards
+  mergeDashboards,
+  mergeBatchDashboards
 };
