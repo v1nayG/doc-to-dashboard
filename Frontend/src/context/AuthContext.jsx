@@ -8,6 +8,7 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [oauthProviders, setOauthProviders] = useState({ google: false, github: false });
 
     // Set auth token for axios requests
     const setAuthToken = (token) => {
@@ -20,9 +21,48 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    // Check if user is logged in on mount
     useEffect(() => {
-        const checkLoggedIn = async () => {
+        const initAuth = async () => {
+            // Load configured OAuth providers in parallel
+            axios.get(`${API_BASE}/auth/providers`)
+                .then(res => setOauthProviders(res.data || { google: false, github: false }))
+                .catch(() => {});
+
+            const params = new URLSearchParams(window.location.search);
+            const oauthCode = params.get('oauth_code');
+            const oauthError = params.get('oauth_error');
+
+            if (oauthCode || oauthError) {
+                window.history.replaceState({}, '', window.location.pathname);
+            }
+
+            if (oauthError) {
+                setError(oauthError);
+                setLoading(false);
+                return;
+            }
+
+            if (oauthCode) {
+                try {
+                    const res = await axios.post(`${API_BASE}/auth/oauth/exchange`, { code: oauthCode });
+                    setAuthToken(res.data.token);
+                    setUser({
+                        _id: res.data._id,
+                        username: res.data.username,
+                        email: res.data.email,
+                        avatarUrl: res.data.avatarUrl || '',
+                        authProviders: res.data.authProviders || []
+                    });
+                } catch (err) {
+                    setAuthToken(null);
+                    setUser(null);
+                    setError(err.response?.data?.error || 'Social sign-in failed. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+                return;
+            }
+
             const token = localStorage.getItem('token');
             if (token) {
                 setAuthToken(token);
@@ -36,7 +76,7 @@ export const AuthProvider = ({ children }) => {
             }
             setLoading(false);
         };
-        checkLoggedIn();
+        initAuth();
     }, []);
 
     // Register user
@@ -45,7 +85,13 @@ export const AuthProvider = ({ children }) => {
             setError(null);
             const res = await axios.post(`${API_BASE}/auth/register`, { username, email, password });
             setAuthToken(res.data.token);
-            setUser({ _id: res.data._id, username: res.data.username, email: res.data.email });
+            setUser({
+                _id: res.data._id,
+                username: res.data.username,
+                email: res.data.email,
+                avatarUrl: res.data.avatarUrl || '',
+                authProviders: res.data.authProviders || ['local']
+            });
             return true;
         } catch (err) {
             setError(err.response?.data?.error || 'Registration failed');
@@ -59,12 +105,25 @@ export const AuthProvider = ({ children }) => {
             setError(null);
             const res = await axios.post(`${API_BASE}/auth/login`, { email, password });
             setAuthToken(res.data.token);
-            setUser({ _id: res.data._id, username: res.data.username, email: res.data.email });
+            setUser({
+                _id: res.data._id,
+                username: res.data.username,
+                email: res.data.email,
+                avatarUrl: res.data.avatarUrl || '',
+                authProviders: res.data.authProviders || ['local']
+            });
             return true;
         } catch (err) {
             setError(err.response?.data?.error || 'Login failed');
             return false;
         }
+    };
+
+    // Start OAuth 2.0 + PKCE flow
+    const startOAuth = (provider) => {
+        setError(null);
+        const origin = encodeURIComponent(window.location.origin);
+        window.location.assign(`${API_BASE}/auth/oauth/${provider}?origin=${origin}`);
     };
 
     // Logout user
@@ -74,7 +133,17 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, error, register, login, logout, setError }}>
+        <AuthContext.Provider value={{
+            user,
+            loading,
+            error,
+            oauthProviders,
+            register,
+            login,
+            logout,
+            startOAuth,
+            setError
+        }}>
             {children}
         </AuthContext.Provider>
     );
