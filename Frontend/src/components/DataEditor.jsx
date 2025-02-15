@@ -54,22 +54,21 @@ const DataEditor = ({ data, onSave, onClose }) => {
                 exit={{ opacity: 0 }}
             >
                 <motion.div 
-                    className="auth-card" 
-                    style={{ maxWidth: '900px', width: '90%', height: '80vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', background: 'var(--bg-surface)' }}
-                    initial={{ y: 30, scale: 0.95 }}
+                    className="editor-modal" 
+                    initial={{ y: 24, scale: 0.96 }}
                     animate={{ y: 0, scale: 1 }}
-                    exit={{ y: 30, scale: 0.95 }}
+                    exit={{ y: 24, scale: 0.96 }}
                 >
                     <div className="dashboard-header" style={{ marginBottom: '0', paddingBottom: '1rem' }}>
                         <div className="dashboard-title-area">
-                            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <Settings size={20} className="text-accent" />
+                            <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.2rem' }}>
+                                <Settings size={18} />
                                 Edit Dashboard Data
                             </h2>
-                            <p>Tweak the AI-extracted data before exporting your dashboard.</p>
+                            <p>Refine the extracted metrics and summary before exporting your dashboard.</p>
                         </div>
-                        <button onClick={onClose} className="btn btn-ghost" style={{ padding: '6px' }}>
-                            <X size={20} />
+                        <button type="button" onClick={onClose} className="btn btn-ghost nav-icon-btn" aria-label="Close editor">
+                            <X size={18} />
                         </button>
                     </div>
 
@@ -169,11 +168,10 @@ const DataEditor = ({ data, onSave, onClose }) => {
                                                             className="input-field" 
                                                             value={kpi.trend || 'neutral'} 
                                                             onChange={(e) => updateKPI(idx, 'trend', e.target.value)}
-                                                            style={{ appearance: 'none', WebkitAppearance: 'none' }}
                                                         >
-                                                            <option value="up" style={{ color: 'black' }}>Trending Up</option>
-                                                            <option value="down" style={{ color: 'black' }}>Trending Down</option>
-                                                            <option value="neutral" style={{ color: 'black' }}>Neutral / Flat</option>
+                                                            <option value="up">Trending Up</option>
+                                                            <option value="down">Trending Down</option>
+                                                            <option value="neutral">Neutral / Flat</option>
                                                         </select>
                                                     </div>
                                                 </div>
@@ -188,14 +186,9 @@ const DataEditor = ({ data, onSave, onClose }) => {
                                     <h3 className="editor-section-title" style={{ marginBottom: '0.5rem' }}>Raw JSON Data</h3>
                                     <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Use this to edit charts, tables, or perform advanced structural changes.</p>
                                     <textarea
+                                        className="editor-json"
                                         value={rawJson}
                                         onChange={(e) => setRawJson(e.target.value)}
-                                        style={{
-                                            flex: 1, width: '100%', backgroundColor: 'rgba(0,0,0,0.3)', color: 'var(--text-primary)',
-                                            border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-md)', padding: '1rem',
-                                            fontFamily: 'monospace', fontSize: '0.85rem', resize: 'none', outline: 'none',
-                                            whiteSpace: 'pre', overflowWrap: 'normal', overflowX: 'auto',
-                                        }}
                                         spellCheck="false"
                                     />
                                 </motion.div>

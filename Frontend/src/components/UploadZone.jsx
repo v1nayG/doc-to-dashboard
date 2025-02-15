@@ -4,7 +4,7 @@ import { motion as Motion } from 'framer-motion'
 import { ThinkingOrb } from 'thinking-orbs'
 
 const UploadSVG = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     <polyline points="17 8 12 3 7 8" />
     <line x1="12" y1="3" x2="12" y2="15" />
@@ -42,41 +42,52 @@ export default function UploadZone({ onUpload, isLoading }) {
       <Motion.div
         {...getRootProps()}
         className={`upload-zone ${dragActive ? 'dragging' : ''}`}
-        whileHover={{ scale: 1.005 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+        transition={{ duration: 0.2 }}
       >
         <input {...getInputProps()} />
 
-        <div className="upload-icon-wrap" style={{ color: dragActive ? 'var(--accent)' : 'var(--text-muted)' }}>
-          <UploadSVG />
+        <div className="upload-zone-top">
+          <span className="upload-spec">Import source files</span>
+          <span className="studio-card-count">Max 5 files · 20 MB each</span>
         </div>
 
-        <h3>{dragActive ? 'Release to upload' : 'Upload your documents'}</h3>
-        <p>
-          Drag & drop up to 5 files, or choose them below.<br />
-          AI will generate an interactive dashboard.
-        </p>
+        <div className="upload-drop-inner" onClick={open}>
+          <div className="upload-icon-wrap">
+            <UploadSVG />
+          </div>
 
-        <Motion.button
-          className="upload-btn"
-          onClick={open}
-          whileTap={{ scale: 0.97 }}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <ThinkingOrb state="working" size={20} theme="auto" aria-label="Processing document" />
-              Processing…
-            </span>
-          ) : 'Choose file'}
-        </Motion.button>
+          <h3>{dragActive ? 'Release to start analysis' : 'Drop documents here to build'}</h3>
+          <p>
+            Select a single report or combine up to five files into one unified dashboard workspace.
+          </p>
 
-        <div className="upload-formats">
-          {['PDF', 'Excel', 'CSV', 'TXT', 'JSON'].map(type => (
-            <span key={type} className="format-tag">{type}</span>
-          ))}
+          <Motion.button
+            type="button"
+            className="upload-btn"
+            onClick={(e) => {
+              e.stopPropagation()
+              open()
+            }}
+            whileTap={{ scale: 0.97 }}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <ThinkingOrb state="working" size={20} theme="auto" aria-label="Processing document" />
+                Processing…
+              </span>
+            ) : 'Choose files'}
+          </Motion.button>
         </div>
-        <p className="upload-hint">Max 20 MB per file · 5 files per upload</p>
+
+        <div className="upload-zone-foot">
+          <div className="upload-formats">
+            {['PDF', 'XLSX', 'XLS', 'CSV', 'TXT', 'JSON'].map(type => (
+              <span key={type} className="format-tag">{type}</span>
+            ))}
+          </div>
+          <p className="upload-hint">Encrypted files prompt for password</p>
+        </div>
       </Motion.div>
     </div>
   )

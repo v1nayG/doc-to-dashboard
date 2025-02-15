@@ -1,6 +1,9 @@
 import { useState, useEffect, useContext, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { User, LogOut, Settings, ChevronDown, Sun, Moon } from 'lucide-react'
+import {
+  User, LogOut, ChevronDown, Sun, Moon, ArrowUpRight,
+  BarChart2, FileText, MessageSquareQuote, PanelLeft, Table2, TrendingUp
+} from 'lucide-react'
 import axios from 'axios'
 import UploadZone from './components/UploadZone'
 import Dashboard from './components/Dashboard'
@@ -335,53 +338,57 @@ export default function App() {
         <div className="navbar-logo">
           <button 
             onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
-            className="btn btn-ghost" 
-            style={{ padding: '6px', marginRight: '8px', border: 'none' }}
+            className="btn btn-ghost nav-icon-btn" 
+            style={{ marginRight: '4px' }}
             title="Toggle Sidebar"
+            aria-label="Toggle Sidebar"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
+            <PanelLeft size={16} />
           </button>
           <span
             onClick={() => navigate(PAGE.LANDING)}
-            style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', userSelect: 'none' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', userSelect: 'none', flexShrink: 0 }}
             title="Go to Home"
           >
-            <img src="/logo.png" alt="DocDash" style={{ width: 26, height: 26, borderRadius: 7, objectFit: 'cover' }} />
+            <img src="/logo.png" alt="DocDash" style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }} />
             DocDash
+          </span>
+          <span className="nav-crumb-sep">/</span>
+          <span className="nav-crumb-label" title={dashboardData?.title || 'New analysis'}>
+            {dashboardData ? (dashboardData.title || dashboardData.fileName || 'Dashboard') : 'New analysis'}
           </span>
         </div>
         <div className="navbar-right">
-          <span className="nav-pill">
-            <span className="nav-pill-dot" />
-            AI Powered
-          </span>
+          <button
+            type="button"
+            className="btn btn-ghost nav-gallery-btn"
+            onClick={() => navigate('gallery')}
+          >
+            <BarChart2 size={14} />
+            Gallery
+          </button>
           
           <button 
-            className="btn btn-ghost" 
+            className="btn btn-ghost nav-icon-btn" 
             onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-            style={{ padding: '8px', marginRight: '4px', borderRadius: '50%', color: 'var(--text-muted)' }}
             title="Toggle Theme"
+            aria-label="Toggle Theme"
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
           <div className="dropdown-container" ref={userMenuRef}>
             <button 
-              className="btn btn-ghost" 
+              className="btn btn-ghost nav-user-pill" 
               onClick={() => setUserMenuOpen(!userMenuOpen)}
-              style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid var(--border-strong)', borderRadius: '20px' }}
             >
-              <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#fbbf24', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 600 }}>
+              <div className="nav-avatar">
                 {(user?.username || user?.email || 'U')[0].toUpperCase()}
               </div>
-              <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-primary)' }}>
                 {user?.username || user?.email?.split('@')[0] || 'User'}
               </span>
-              <ChevronDown size={14} style={{ opacity: 0.5, transform: userMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              <ChevronDown size={14} style={{ opacity: 0.55, transform: userMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
             </button>
 
             <AnimatePresence>
@@ -430,6 +437,7 @@ export default function App() {
               activeId={activeId}
               onSelect={handleSelectHistory}
               onDelete={handleDelete}
+              onNew={handleReset}
             />
           )}
         </AnimatePresence>
@@ -517,72 +525,25 @@ export default function App() {
           {isLoading && loadingMode === 'history' ? (
             <DashboardSkeleton />
           ) : !dashboardData ? (
-            <>
-              {/* Upload Hero */}
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                padding: '20px 2rem 12px',
-                fontFamily: "'Inter', sans-serif",
-              }}>
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5 }}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 8,
-                    background: 'var(--google-blue-bg)',
-                    border: '1px solid var(--google-blue-border)',
-                    color: 'var(--google-blue)',
-                    padding: '5px 16px', borderRadius: 999,
-                    fontSize: '0.78rem', fontWeight: 600,
-                    letterSpacing: '0.06em', textTransform: 'uppercase',
-                    marginBottom: '0.85rem',
-                  }}
-                >
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--google-blue)', display: 'inline-block', animation: 'pulse 2s infinite' }} />
-                  AI-Powered · Document Intelligence
-                </motion.div>
-
-                <motion.h1
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1, duration: 0.7 }}
-                  style={{
-                    fontSize: 'clamp(1.6rem, 4vw, 2.6rem)',
-                    fontWeight: 300,
-                    lineHeight: 1.1,
-                    letterSpacing: '-0.03em',
-                    color: 'var(--text-primary)',
-                    marginBottom: '0.65rem',
-                  }}
-                >
-                  Turn documents into{' '}
-                  <strong style={{
-                    fontWeight: 500, display: 'block',
-                    background: 'linear-gradient(90deg, #ffffff, #c8a0e0)',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                  }}>
-                    live dashboards
-                  </strong>
-                </motion.h1>
-
-                <motion.p
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2, duration: 0.6 }}
-                  style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: 440, lineHeight: 1.6, marginBottom: '1.25rem' }}
-                >
-                  Upload up to five PDFs, spreadsheets, CSV, TXT, or JSON files. AI extracts structured data and builds an interactive dashboard.
-                </motion.p>
+            <div className="studio-shell">
+              <div className="studio-header">
+                <div>
+                  <div className="studio-eyebrow">Workspace · New Analysis</div>
+                  <h1 className="studio-title">Create a dashboard</h1>
+                  <p className="studio-sub">
+                    Upload reports, spreadsheets, or structured data to generate KPIs, switchable charts, tables, and cited answers.
+                  </p>
+                </div>
+                <div className="studio-header-meta">
+                  <span className="studio-meta-pill">
+                    <FileText size={13} />
+                    {history.length} saved {history.length === 1 ? 'dashboard' : 'dashboards'}
+                  </span>
+                </div>
               </div>
 
-              {/* Error */}
               {error && (
-                <div className="error-banner" style={{ maxWidth: 620, margin: '0 auto 1rem' }}>
+                <div className="error-banner" role="alert">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                     <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
                     <path d="M8 5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -591,24 +552,81 @@ export default function App() {
                 </div>
               )}
 
-              <UploadZone onUpload={handleUpload} isLoading={isLoading} />
+              <div className="studio-grid">
+                <UploadZone onUpload={handleUpload} isLoading={isLoading} />
 
-              {/* Feature chips */}
-              <div className="feature-list">
-                {[
-                  'PDF, spreadsheet & text extraction',
-                  'Configurable AI analysis',
-                  'Auto chart generation',
-                  'Document history',
-                  'Export as PNG',
-                ].map((f) => (
-                  <div key={f} className="feature-item">
-                    <span className="feature-dot" />
-                    {f}
+                <div className="studio-rail">
+                  {history.length > 0 && (
+                    <div className="studio-card">
+                      <div className="studio-card-head">
+                        <span className="studio-card-title">Recent dashboards</span>
+                        <span className="studio-card-count">
+                          {Math.min(3, history.length)} of {history.length}
+                        </span>
+                      </div>
+                      <div className="recent-doc-list">
+                        {history.slice(0, 3).map((doc, idx) => (
+                          <button
+                            key={doc._id || idx}
+                            type="button"
+                            className="recent-doc-row"
+                            onClick={() => handleSelectHistory(doc)}
+                          >
+                            <span className="history-ext-badge" style={{ marginTop: 0 }}>
+                              {(doc.fileName?.split('.').pop() || 'DOC').toUpperCase()}
+                            </span>
+                            <div className="recent-doc-info">
+                              <div className="recent-doc-name">
+                                {doc.dashboardData?.title || doc.fileName}
+                              </div>
+                              <div className="recent-doc-sub">
+                                <span>{doc.fileName}</span>
+                                {doc.dashboardData?.document_type && (
+                                  <>
+                                    <span>·</span>
+                                    <span>{doc.dashboardData.document_type}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            <ArrowUpRight size={15} className="recent-doc-arrow" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="studio-card">
+                    <div className="studio-card-head">
+                      <span className="studio-card-title">Output modules</span>
+                      <span className="studio-card-count">Auto-built</span>
+                    </div>
+                    <div className="blueprint-grid">
+                      <div className="blueprint-item">
+                        <TrendingUp size={15} className="blueprint-icon" />
+                        <div className="blueprint-title">Key Metrics</div>
+                        <div className="blueprint-desc">Extracted headline KPIs with trend direction.</div>
+                      </div>
+                      <div className="blueprint-item">
+                        <BarChart2 size={15} className="blueprint-icon" />
+                        <div className="blueprint-title">Charts & Switcher</div>
+                        <div className="blueprint-desc">Bar, line, area, and pie views from data.</div>
+                      </div>
+                      <div className="blueprint-item">
+                        <Table2 size={15} className="blueprint-icon" />
+                        <div className="blueprint-title">Structured Tables</div>
+                        <div className="blueprint-desc">Editable tables ready for CSV, JSON & PDF.</div>
+                      </div>
+                      <div className="blueprint-item">
+                        <MessageSquareQuote size={15} className="blueprint-icon" />
+                        <div className="blueprint-title">Document Chat</div>
+                        <div className="blueprint-desc">Cited Q&A and comparisons across files.</div>
+                      </div>
+                    </div>
                   </div>
-                ))}
+                </div>
               </div>
-            </>
+            </div>
           ) : (
             <>
               {error && <div className="error-banner" role="alert">{error}</div>}

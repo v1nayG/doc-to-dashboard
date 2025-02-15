@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, ChevronDown, Image as ImageIcon, FileJson, FileSpreadsheet, FileText, Edit3 } from 'lucide-react'
+import { Download, ChevronDown, Image as ImageIcon, FileJson, FileSpreadsheet, FileText, Edit3, Plus } from 'lucide-react'
 import { ThinkingOrb } from 'thinking-orbs'
 import jsPDF from 'jspdf'
 import KPICard from './KPICard'
@@ -35,10 +35,11 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
       const dashboardElement = document.getElementById('dashboard-content')
       if (!dashboardElement) return
 
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: '#0d0d0d',
-        style: { fontFamily: 'inherit' }
+        bgcolor: isLight ? '#fafafa' : '#0a0a0f',
+        style: { fontFamily: 'inherit', padding: '16px' }
       })
 
       const link = document.createElement('a')
@@ -59,10 +60,11 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
       const dashboardElement = document.getElementById('dashboard-content')
       if (!dashboardElement) return
 
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: '#0d0d0d',
-        style: { fontFamily: 'inherit' }
+        bgcolor: isLight ? '#fafafa' : '#0a0a0f',
+        style: { fontFamily: 'inherit', padding: '16px' }
       })
 
       const img = new Image()
@@ -154,25 +156,29 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
       {/* Header */}
       <div className="dashboard-header">
         <div className="dashboard-title-area">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
             {currentData.document_type && (
               <div className="doc-badge">{currentData.document_type}</div>
             )}
+            <span className="studio-meta-pill" style={{ padding: '3px 10px', fontSize: '0.68rem' }}>
+              {kpis.length} KPIs · {charts.length} Charts · {tables.length} Tables
+            </span>
             {currentData.isEdited && (
               <div className="edited-badge" title="Manually edited for accuracy">
-                <Edit3 size={12} style={{ marginRight: '4px' }} />
-                EDITED MANUALLY
+                <Edit3 size={11} />
+                Edited
               </div>
             )}
           </div>
-          <h2 style={{ marginTop: 0 }}>{currentData.title || 'Generated Dashboard'}</h2>
+          <h2>{currentData.title || 'Generated Dashboard'}</h2>
           {currentData.fileName && (
             <p>{currentData.fileName}</p>
           )}
         </div>
         <div className="dashboard-actions">
-          <button className="btn btn-ghost" onClick={() => setIsEditing(true)}>
-            Edit Data
+          <button type="button" className="btn btn-ghost" onClick={() => setIsEditing(true)}>
+            <Edit3 size={14} />
+            Edit data
           </button>
           
           <div className="dropdown-container">
@@ -224,7 +230,8 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
             </AnimatePresence>
           </div>
 
-          <button className="btn btn-ghost" onClick={onReset} style={{ marginLeft: '8px' }}>
+          <button type="button" className="btn btn-ghost" onClick={onReset}>
+            <Plus size={14} />
             New
           </button>
         </div>
@@ -239,15 +246,19 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
           >
-            <strong>Summary — </strong>{currentData.summary}
+            <div className="summary-eyebrow">Executive Summary</div>
+            <p className="summary-text">{currentData.summary}</p>
           </motion.div>
         )}
 
         {/* KPIs */}
         {kpis.length > 0 && (
           <>
-            <div className="section-label">Key Metrics</div>
-            <div className="kpi-grid" style={{ marginBottom: '2.5rem' }}>
+            <div className="section-header-row">
+              <div className="section-label">Key Metrics</div>
+              <span className="section-count-pill">{kpis.length}</span>
+            </div>
+            <div className="kpi-grid">
               {kpis.map((kpi, i) => (
                 <KPICard key={i} kpi={kpi} index={i} />
               ))}
@@ -258,7 +269,10 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
         {/* Charts */}
         {charts.length > 0 && (
           <>
-            <div className="section-label">Charts & Visualizations</div>
+            <div className="section-header-row">
+              <div className="section-label">Visualizations</div>
+              <span className="section-count-pill">{charts.length}</span>
+            </div>
             <div className="charts-grid">
               {charts.map((chart, i) => (
                 <ChartCard key={chart.id || i} chart={chart} index={i} />
@@ -270,7 +284,10 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
         {/* Tables */}
         {tables.length > 0 && (
           <div className="tables-section">
-            <div className="section-label">Data Tables</div>
+            <div className="section-header-row">
+              <div className="section-label">Data Tables</div>
+              <span className="section-count-pill">{tables.length}</span>
+            </div>
             {tables.map((table, ti) => (
               <div key={ti} className="table-wrapper">
                 {table.title && <div className="table-heading">{table.title}</div>}

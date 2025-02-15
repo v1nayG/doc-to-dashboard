@@ -34,59 +34,58 @@ export default function UserProfile({ user, onBack }) {
       
       <div className="content-area" style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: '4rem' }}>
         <motion.div 
-          className="auth-card" 
-          style={{ width: '100%', maxWidth: '600px', padding: '2.5rem' }}
-          initial={{ opacity: 0, y: 20 }}
+          className="profile-card" 
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <div className="profile-header" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '2.5rem' }}>
+          <div className="profile-header" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', marginBottom: '2.25rem' }}>
           <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#fbbf24', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.8rem', fontWeight: 600 }}>
+            <div className="profile-avatar-lg">
               {user?.name ? user.name.charAt(0).toUpperCase() : (user?.username || user?.email || 'U')[0].toUpperCase()}
             </div>
             </motion.div>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 600 }}>{user?.username || 'User'}</h2>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', marginTop: '4px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 600 }}>{user?.username || 'User'}</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', marginTop: '4px', fontSize: '0.85rem' }}>
                 <Mail size={14} /> {user?.email}
               </div>
             </div>
           </div>
           
-          <h3 style={{ fontSize: '1.1rem', marginBottom: '1.5rem', color: 'var(--text-primary)' }}>Preferences</h3>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--text-primary)' }}>Preferences</h3>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: 'var(--bg-hover)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+            <div className="profile-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ background: 'var(--bg-elevated)', padding: '8px', borderRadius: '8px' }}>
-                  <Shield size={18} className="text-accent" />
+                <div className="profile-row-icon">
+                  <Shield size={18} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 500, fontSize: '0.95rem' }}>Data Privacy</div>
+                  <div style={{ fontWeight: 500, fontSize: '0.92rem' }}>Data Privacy</div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Opt-out of AI training on your documents</div>
                 </div>
               </div>
               <label className="switch">
                 <input type="checkbox" defaultChecked />
-                <span className="slider round"></span>
+                <span className="slider"></span>
               </label>
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', padding: '1rem', background: 'var(--bg-hover)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+            <div className="profile-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ background: 'var(--bg-elevated)', padding: '8px', borderRadius: '8px' }}>
-                    <User size={18} className="text-accent" />
+                  <div className="profile-row-icon">
+                    <User size={18} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 500, fontSize: '0.95rem' }}>Account Security</div>
+                    <div style={{ fontWeight: 500, fontSize: '0.92rem' }}>Account Security</div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Change password and security settings</div>
                   </div>
                 </div>
                 <button 
+                  type="button"
                   className="btn btn-ghost" 
                   onClick={() => setIsChangingPassword(!isChangingPassword)}
-                  style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                 >
                   {isChangingPassword ? 'Cancel' : 'Manage'}
                 </button>
@@ -142,7 +141,7 @@ export default function UserProfile({ user, onBack }) {
                       </div>
 
                       {passwordMessage && (
-                        <div style={{ fontSize: '0.8rem', color: passwordMessage.type === 'error' ? 'var(--danger)' : 'var(--success)' }}>
+                        <div style={{ fontSize: '0.8rem', color: passwordMessage.type === 'error' ? 'var(--red)' : 'var(--green)' }}>
                           {passwordMessage.text}
                         </div>
                       )}

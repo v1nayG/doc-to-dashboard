@@ -227,6 +227,11 @@ const networkData = {
 };
 
 export default function ChartGallery({ onBack }) {
+  const isLight = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light';
+  const canvasText = isLight ? '#09090b' : '#f0f0f5';
+  const canvasBoxBg = isLight ? '#ffffff' : '#0f0f18';
+  const canvasBoxBorder = isLight ? 'rgba(9, 9, 11, 0.16)' : 'rgba(255, 255, 255, 0.15)';
+
   // ── 1. PowerBI Decomposition Tree Option (Apache ECharts Native Connected Node-Link Tree)
   const getDecompositionTreeOption = () => ({
     tooltip: { trigger: 'item', triggerOn: 'mousemove' },
@@ -262,10 +267,10 @@ export default function ChartGallery({ onBack }) {
             position: 'right',
             verticalAlign: 'middle',
             align: 'left',
-            color: 'var(--text-primary)',
+            color: canvasText,
             fontSize: 11,
-            backgroundColor: 'var(--bg-card)',
-            borderColor: 'var(--border-strong)',
+            backgroundColor: canvasBoxBg,
+            borderColor: canvasBoxBorder,
             borderWidth: 1,
             borderRadius: 6,
             padding: [6, 10]
@@ -341,7 +346,7 @@ export default function ChartGallery({ onBack }) {
           {},
           { r0: '0%', r1: '35%', label: { rotate: 0 } },
           { r0: '35%', r1: '70%' },
-          { r0: '70%', r1: '95%', label: { position: 'outside', padding: 3, color: 'var(--text-primary)' } }
+          { r0: '70%', r1: '95%', label: { position: 'outside', padding: 3, color: canvasText } }
         ]
       }
     ]
@@ -357,7 +362,7 @@ export default function ChartGallery({ onBack }) {
         data: networkData.nodes,
         links: networkData.links,
         roam: true,
-        label: { show: true, position: 'right', color: 'var(--text-primary)', fontWeight: 'bold' },
+        label: { show: true, position: 'right', color: canvasText, fontWeight: 'bold' },
         force: { repulsion: 400, edgeLength: 120 },
         lineStyle: { color: '#4285F4', width: 2, curveness: 0.1 }
       }

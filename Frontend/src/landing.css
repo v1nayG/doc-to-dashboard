@@ -2,6 +2,13 @@
 
 /* ─── Global Base ──────────────────────────────────────────────────── */
 .landing {
+  --bg: #0a0a0f;
+  --surface: #111118;
+  --text: #f0f0f5;
+  --text-muted: #8888a8;
+  --accent: #c8a0e0;
+  --accent-pink: #b04090;
+  --border: rgba(255, 255, 255, 0.08);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background: #0a0a0f;
   color: #f0f0f5;
