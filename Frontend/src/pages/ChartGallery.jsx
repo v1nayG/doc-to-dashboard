@@ -229,7 +229,7 @@ const networkData = {
 export default function ChartGallery({ onBack }) {
   const isLight = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light';
   const canvasText = isLight ? '#09090b' : '#f0f0f5';
-  const canvasBoxBg = isLight ? '#ffffff' : '#0f0f18';
+  const canvasBoxBg = isLight ? '#ffffff' : '#111113';
   const canvasBoxBorder = isLight ? 'rgba(9, 9, 11, 0.16)' : 'rgba(255, 255, 255, 0.15)';
 
   // ── 1. PowerBI Decomposition Tree Option (Apache ECharts Native Connected Node-Link Tree)

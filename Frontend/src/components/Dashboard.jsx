@@ -38,7 +38,7 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
       const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: isLight ? '#fafafa' : '#0a0a0f',
+        bgcolor: isLight ? '#f8fafc' : '#09090b',
         style: { fontFamily: 'inherit', padding: '16px' }
       })
 
@@ -63,7 +63,7 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
       const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: isLight ? '#fafafa' : '#0a0a0f',
+        bgcolor: isLight ? '#f8fafc' : '#09090b',
         style: { fontFamily: 'inherit', padding: '16px' }
       })
 
