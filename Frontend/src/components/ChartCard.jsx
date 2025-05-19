@@ -1,68 +1,70 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import ReactECharts from 'echarts-for-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
+import { PALETTE, formatCompact, toNumeric } from './charts/chartScale'
 import {
-  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
-  AreaChart, Area, ComposedChart, ScatterChart, Scatter,
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-  XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, ZAxis,
-} from 'recharts'
-import { COLORS } from './KPICard'
+  CustomBoxPlotChart,
+  CustomBulletChart,
+  CustomButterflyChart,
+  CustomColumnChart,
+  CustomComboChart,
+  CustomControlBandChart,
+  CustomDotPlotChart,
+  CustomDumbbellChart,
+  CustomGanttChart,
+  CustomHistogramChart,
+  CustomHorizontalBarChart,
+  CustomLineChart,
+  CustomLollipopChart,
+  CustomParetoChart,
+  CustomRibbonChart,
+  CustomScatterChart,
+  CustomSlopeChart,
+  CustomStacked100Chart,
+  CustomStepLineChart,
+  CustomStreamChart,
+  CustomWaterfallChart,
+} from './charts/CartesianCharts'
+import {
+  CustomBumpRankChart,
+  CustomCircularChart,
+  CustomDecompositionTree,
+  CustomFunnelChart,
+  CustomGaugeChart,
+  CustomHeatmapChart,
+  CustomKPICardsGrid,
+  CustomKPISparkVisual,
+  CustomMekkoChart,
+  CustomNetworkChart,
+  CustomNightingaleChart,
+  CustomRadarChart,
+  CustomSankeyChart,
+  CustomSemiDonutChart,
+  CustomSunburstChart,
+  CustomTableChart,
+  CustomTreemapChart,
+  CustomWaffleChart,
+  CustomWordCloud,
+} from './charts/RadialAndFlowCharts'
 import { POWERBI_VISUALS, VISUAL_BY_ID } from './visualCatalog'
+import HighDensityCanvasChart from './charts/HighDensityCanvasChart'
 
-const PALETTE_HEX = ['#3b82f6', '#10b981', '#f59e0b', '#06b6d4', '#94a3b8', '#ef4444', '#14b8a6', '#f97316']
-
-const toNumeric = val => {
-  if (typeof val === 'number' && Number.isFinite(val)) return val
-  const parsed = Number(String(val ?? 0).replace(/[^0-9.-]/g, ''))
-  return Number.isFinite(parsed) ? parsed : 0
-}
-
-const useIsLightTheme = () => {
-  const [isLight, setIsLight] = useState(
-    () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light'
-  )
-  useEffect(() => {
-    const el = document.documentElement
-    const observer = new MutationObserver(() => {
-      setIsLight(el.getAttribute('data-theme') === 'light')
-    })
-    observer.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => observer.disconnect()
-  }, [])
-  return isLight
-}
-
-const CustomTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="custom-tooltip">
-        {(label || payload[0]?.payload?.label) && (
-          <div className="custom-tooltip-label">{label || payload[0]?.payload?.label}</div>
-        )}
-        {payload.map((p, i) => (
-          <div key={i} className="custom-tooltip-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: i > 0 ? '4px' : '0' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.color || p.payload?.fill || 'var(--accent)', display: 'inline-block', flexShrink: 0 }} />
-            <div className="custom-tooltip-value">
-              {p.name ? `${p.name}: ` : ''}
-              <strong style={{ color: 'var(--text-primary)', marginLeft: '2px', fontWeight: 600 }}>
-                {typeof p.value === 'number' ? p.value.toLocaleString() : p.value}
-              </strong>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-  return null
-}
+const SCALE_TOGGLE_TYPES = new Set(['bar', 'line', 'area', 'step_line', 'scatter', 'dot_plot'])
+const CANVAS_TYPES = new Set(['bar', 'line', 'area', 'step_line', 'scatter'])
+const HIGH_DENSITY_THRESHOLD = 200
+const WINDOW_SIZE = 8
 
 export default function ChartCard({ chart, index, visualType, isSelected = false, onSelect }) {
   const [localType, setLocalType] = useState(chart.type || 'bar')
+  const [sortMode, setSortMode] = useState('default')
+  const [anchorZero, setAnchorZero] = useState(true)
+  const [zoomed, setZoomed] = useState(false)
+  const [windowStart, setWindowStart] = useState(0)
+  const [tooltip, setTooltip] = useState(null)
+  const cardRef = useRef(null)
   const chartType = visualType || localType
-  const isLight = useIsLightTheme()
 
-  const data = useMemo(
+  const baseData = useMemo(
     () => (chart.data || []).map((d, i) => ({
       ...d,
       label: String(d.label ?? `Item ${i + 1}`),
@@ -72,448 +74,113 @@ export default function ChartCard({ chart, index, visualType, isSelected = false
     [chart.data]
   )
 
-  const totalValue = useMemo(() => data.reduce((sum, d) => sum + Math.abs(d.value), 0), [data])
-  const avgValue = useMemo(() => (data.length ? data.reduce((sum, d) => sum + d.value, 0) / data.length : 0), [data])
-  const lineColor = COLORS[index % COLORS.length]
-  const commonProps = { data, margin: { top: 10, right: 12, left: -16, bottom: 0 } }
+  const sortedData = useMemo(() => {
+    if (sortMode === 'desc') return [...baseData].sort((a, b) => b.value - a.value)
+    if (sortMode === 'asc') return [...baseData].sort((a, b) => a.value - b.value)
+    return baseData
+  }, [baseData, sortMode])
 
-  const textColor = isLight ? '#09090b' : '#fafafa'
-  const mutedText = isLight ? '#52525b' : '#a1a1aa'
-  const borderCol = isLight ? '#e4e4e7' : 'rgba(255,255,255,0.12)'
-  const boxBg = isLight ? '#ffffff' : '#111113'
+  const maxWindowStart = Math.max(0, sortedData.length - WINDOW_SIZE)
+  const safeStart = Math.min(windowStart, maxWindowStart)
+  const data = useMemo(
+    () => (zoomed && sortedData.length > WINDOW_SIZE
+      ? sortedData.slice(safeStart, safeStart + WINDOW_SIZE)
+      : sortedData),
+    [sortedData, zoomed, safeStart]
+  )
 
+  const total = useMemo(() => data.reduce((sum, d) => sum + Math.abs(d.value), 0), [data])
+  const avg = useMemo(() => (data.length ? data.reduce((sum, d) => sum + d.value, 0) / data.length : 0), [data])
+  const color = PALETTE[index % PALETTE.length]
   const currentVisual = VISUAL_BY_ID[chartType] || VISUAL_BY_ID.bar
   const CurrentIcon = currentVisual.Icon
 
-  const getWaterfallOption = () => {
-    let running = 0
-    const placeholders = []
-    const positives = []
-    const negatives = []
-    const labels = [...data.map(d => d.label), 'Total']
-
-    data.forEach(d => {
-      if (d.value >= 0) {
-        placeholders.push(running)
-        positives.push(d.value)
-        negatives.push('-')
-      } else {
-        placeholders.push(running + d.value)
-        positives.push('-')
-        negatives.push(Math.abs(d.value))
-      }
-      running += d.value
-    })
-    placeholders.push(0)
-    positives.push(running >= 0 ? running : '-')
-    negatives.push(running < 0 ? Math.abs(running) : '-')
-
-    return {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { top: 20, right: 16, bottom: 32, left: 48 },
-      xAxis: { type: 'category', data: labels, axisLabel: { color: mutedText, fontSize: 10 }, axisLine: { lineStyle: { color: borderCol } } },
-      yAxis: { type: 'value', axisLabel: { color: mutedText, fontSize: 10 }, splitLine: { lineStyle: { color: borderCol, type: 'dashed' } } },
-      series: [
-        { name: 'Base', type: 'bar', stack: 'total', itemStyle: { borderColor: 'transparent', color: 'transparent' }, emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } }, data: placeholders },
-        { name: 'Increase', type: 'bar', stack: 'total', itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] }, data: positives },
-        { name: 'Decrease', type: 'bar', stack: 'total', itemStyle: { color: '#ef4444', borderRadius: [4, 4, 0, 0] }, data: negatives },
-      ],
-    }
+  const handleHover = (event, payload) => {
+    if (!cardRef.current || !payload) return
+    const rect = cardRef.current.getBoundingClientRect()
+    const x = Math.min(rect.width - 170, Math.max(12, event.clientX - rect.left + 12))
+    const y = Math.max(12, event.clientY - rect.top - 18)
+    setTooltip({ x, y, ...payload })
   }
 
-  const getFunnelOption = () => ({
-    tooltip: { trigger: 'item', formatter: '{b}: {c}' },
-    color: PALETTE_HEX,
-    series: [{
-      type: 'funnel',
-      left: '10%',
-      top: 16,
-      bottom: 16,
-      width: '80%',
-      sort: 'descending',
-      gap: 3,
-      label: { show: true, position: 'inside', color: '#fff', fontSize: 11, fontWeight: 600 },
-      itemStyle: { borderColor: boxBg, borderWidth: 1.5 },
-      data: data.map(d => ({ name: d.label, value: Math.abs(d.value) })),
-    }],
-  })
+  const handleLeave = () => setTooltip(null)
 
-  const getTreemapOption = () => ({
-    tooltip: { formatter: info => `${info.name}: ${Number(info.value).toLocaleString()}` },
-    color: PALETTE_HEX,
-    series: [{
-      type: 'treemap',
-      roam: false,
-      nodeClick: false,
-      breadcrumb: { show: false },
-      label: { show: true, formatter: '{b}\n{c}', fontSize: 11, color: '#fff', fontWeight: 600 },
-      itemStyle: { borderColor: boxBg, borderWidth: 2, gapWidth: 2 },
-      data: data.map((d, i) => ({
-        name: d.label,
-        value: Math.max(Math.abs(d.value), 0.01),
-        itemStyle: { color: PALETTE_HEX[i % PALETTE_HEX.length] },
-      })),
-    }],
-  })
-
-  const getSunburstOption = () => ({
-    tooltip: { trigger: 'item' },
-    series: [{
-      type: 'sunburst',
-      radius: ['12%', '92%'],
-      sort: undefined,
-      label: { rotate: 'radial', fontSize: 10, color: '#fff', fontWeight: 600 },
-      itemStyle: { borderRadius: 4, borderWidth: 2, borderColor: boxBg },
-      data: [{
-        name: chart.title || 'Total',
-        itemStyle: { color: PALETTE_HEX[0] },
-        children: data.map((d, i) => ({
-          name: d.label,
-          value: Math.max(Math.abs(d.value), 0.01),
-          itemStyle: { color: PALETTE_HEX[(i + 1) % PALETTE_HEX.length] },
-        })),
-      }],
-      levels: [
-        {},
-        { r0: '12%', r1: '44%', label: { rotate: 0, fontSize: 10 } },
-        { r0: '46%', r1: '92%', label: { position: 'outside', padding: 3, color: textColor } },
-      ],
-    }],
-  })
-
-  const getGaugeOption = () => {
-    const maxVal = Math.max(...data.map(d => Math.abs(d.value)), 100)
-    const primary = data[0] || { label: chart.title || 'Metric', value: 0 }
-    const pct = totalValue > 0 ? Math.round((Math.abs(primary.value) / totalValue) * 100) : 0
-    return {
-      tooltip: { formatter: `${primary.label}: ${primary.value.toLocaleString()} (${pct}% of total)` },
-      series: [{
-        type: 'gauge',
-        startAngle: 195,
-        endAngle: -15,
-        min: 0,
-        max: totalValue > 0 ? Math.ceil(totalValue) : maxVal,
-        progress: { show: true, width: 14, itemStyle: { color: PALETTE_HEX[index % PALETTE_HEX.length] } },
-        axisLine: { lineStyle: { width: 14, color: [[1, borderCol]] } },
-        axisTick: { show: false },
-        splitLine: { length: 8, lineStyle: { width: 1.5, color: mutedText } },
-        axisLabel: { distance: 18, color: mutedText, fontSize: 9 },
-        pointer: { length: '55%', width: 4, itemStyle: { color: textColor } },
-        anchor: { show: true, size: 10, itemStyle: { color: textColor } },
-        title: { offsetCenter: [0, '68%'], fontSize: 11, color: mutedText },
-        detail: { valueAnimation: true, fontSize: 18, fontWeight: 700, offsetCenter: [0, '36%'], color: textColor, formatter: val => Number(val).toLocaleString() },
-        data: [{ value: Math.abs(primary.value), name: `${primary.label} (${pct}%)` }],
-      }],
-    }
+  const cycleSort = (e) => {
+    e.stopPropagation()
+    setSortMode(m => (m === 'default' ? 'desc' : m === 'desc' ? 'asc' : 'default'))
+    setWindowStart(0)
   }
 
-  const getDecompositionTreeOption = () => ({
-    tooltip: { trigger: 'item', triggerOn: 'mousemove' },
-    series: [{
-      type: 'tree',
-      data: [{
-        name: `${chart.title || 'Total'}\n${totalValue.toLocaleString()}`,
-        itemStyle: { color: PALETTE_HEX[0], borderColor: PALETTE_HEX[0] },
-        children: data.map((d, i) => {
-          const share = totalValue > 0 ? ((Math.abs(d.value) / totalValue) * 100).toFixed(1) : '0'
-          return {
-            name: `${d.label}: ${d.value.toLocaleString()} (${share}%)`,
-            itemStyle: { color: PALETTE_HEX[(i + 1) % PALETTE_HEX.length] },
-          }
-        }),
-      }],
-      top: '6%',
-      left: '22%',
-      bottom: '6%',
-      right: '30%',
-      symbol: 'roundRect',
-      symbolSize: [14, 14],
-      orient: 'LR',
-      expandAndCollapse: true,
-      initialTreeDepth: 2,
-      lineStyle: { color: PALETTE_HEX[0], width: 2, curveness: 0.45 },
-      label: {
-        position: 'left',
-        verticalAlign: 'middle',
-        align: 'right',
-        fontSize: 11,
-        fontWeight: 600,
-        color: textColor,
-        backgroundColor: boxBg,
-        borderColor: borderCol,
-        borderWidth: 1,
-        borderRadius: 6,
-        padding: [5, 8],
-      },
-      leaves: {
-        label: {
-          position: 'right',
-          verticalAlign: 'middle',
-          align: 'left',
-          color: textColor,
-          fontSize: 11,
-          backgroundColor: boxBg,
-          borderColor: borderCol,
-          borderWidth: 1,
-          borderRadius: 6,
-          padding: [4, 8],
-        },
-      },
-      animationDurationUpdate: 500,
-    }],
-  })
-
-  const getSankeyOption = () => {
-    const rootName = chart.title || 'Total'
-    const uniqueNames = new Set([rootName])
-    const links = []
-    data.forEach(d => {
-      let nodeName = d.label
-      if (uniqueNames.has(nodeName)) nodeName = `${nodeName} `
-      uniqueNames.add(nodeName)
-      links.push({ source: rootName, target: nodeName, value: Math.max(Math.abs(d.value), 0.01) })
-    })
-    return {
-      tooltip: { trigger: 'item', triggerOn: 'mousemove' },
-      color: PALETTE_HEX,
-      series: [{
-        type: 'sankey',
-        left: 12,
-        right: 110,
-        top: 14,
-        bottom: 14,
-        data: [...uniqueNames].map((name, i) => ({ name, itemStyle: { color: PALETTE_HEX[i % PALETTE_HEX.length] } })),
-        links,
-        emphasis: { focus: 'adjacency' },
-        lineStyle: { color: 'gradient', curveness: 0.5, opacity: 0.45 },
-        label: { color: textColor, fontSize: 11, fontWeight: 500 },
-      }],
-    }
+  const common = {
+    data,
+    color,
+    total,
+    avg,
+    anchorZero,
+    title: chart.title,
+    onHover: handleHover,
+    onLeave: handleLeave,
   }
 
-  const getNetworkOption = () => {
-    const maxVal = Math.max(...data.map(d => Math.abs(d.value)), 1)
-    const nodes = [
-      { id: 'root', name: chart.title || 'Overview', symbolSize: 40, itemStyle: { color: PALETTE_HEX[0] } },
-      ...data.map((d, i) => ({
-        id: `n_${i}`,
-        name: `${d.label} (${d.value.toLocaleString()})`,
-        symbolSize: 18 + Math.round((Math.abs(d.value) / maxVal) * 20),
-        itemStyle: { color: PALETTE_HEX[(i + 1) % PALETTE_HEX.length] },
-      })),
-    ]
-    const links = data.map((_, i) => ({ source: 'root', target: `n_${i}` }))
-    return {
-      tooltip: {},
-      series: [{
-        type: 'graph',
-        layout: 'force',
-        roam: true,
-        data: nodes,
-        links,
-        label: { show: true, position: 'right', color: textColor, fontSize: 10 },
-        force: { repulsion: 220, edgeLength: 85 },
-        lineStyle: { color: PALETTE_HEX[0], width: 1.8, opacity: 0.65 },
-      }],
-    }
-  }
+  const useCanvas = !zoomed && data.length >= HIGH_DENSITY_THRESHOLD && CANVAS_TYPES.has(chartType)
 
   const renderVisual = () => {
+    if (!data.length) {
+      return <div className="chart-empty-msg">No numeric points available for this chart.</div>
+    }
+    if (useCanvas) {
+      return <HighDensityCanvasChart {...common} chartType={chartType} />
+    }
     switch (chartType) {
-      case 'bar':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <BarChart {...commonProps}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" axisLine={{ stroke: 'var(--border)' }} tickLine={false} tick={{ fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} dx={-4} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--bg-hover)' }} />
-              <Bar dataKey="value" fill={lineColor} radius={[5, 5, 0, 0]} maxBarSize={38} />
-            </BarChart>
-          </ResponsiveContainer>
-        )
-      case 'horizontal_bar':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, left: 12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" />
-              <XAxis type="number" axisLine={{ stroke: 'var(--border)' }} tickLine={false} tick={{ fontSize: 11 }} />
-              <YAxis type="category" dataKey="label" width={92} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--bg-hover)' }} />
-              <Bar dataKey="value" fill={lineColor} radius={[0, 5, 5, 0]} maxBarSize={26} />
-            </BarChart>
-          </ResponsiveContainer>
-        )
-      case 'line':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <LineChart {...commonProps}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" axisLine={{ stroke: 'var(--border)' }} tickLine={false} tick={{ fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} dx={-4} />
-              <Tooltip content={<CustomTooltip />} />
-              <Line
-                type="monotone"
-                dataKey="value"
-                stroke={lineColor}
-                strokeWidth={2.5}
-                dot={{ r: 3, fill: lineColor }}
-                activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--bg-elevated)', fill: lineColor }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        )
-      case 'area':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <AreaChart {...commonProps}>
-              <defs>
-                <linearGradient id={`areaGrad_${index}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={lineColor} stopOpacity={0.28} />
-                  <stop offset="100%" stopColor={lineColor} stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" axisLine={{ stroke: 'var(--border)' }} tickLine={false} tick={{ fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} dx={-4} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="monotone" dataKey="value" stroke={lineColor} strokeWidth={2.2} fill={`url(#areaGrad_${index})`} />
-            </AreaChart>
-          </ResponsiveContainer>
-        )
-      case 'combo': {
-        const comboData = data.map(d => ({ ...d, avg: Number(avgValue.toFixed(2)) }))
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <ComposedChart data={comboData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" axisLine={{ stroke: 'var(--border)' }} tickLine={false} tick={{ fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} dx={-4} />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="value" name="Value" fill={lineColor} radius={[5, 5, 0, 0]} maxBarSize={34} />
-              <Line type="monotone" dataKey="avg" name="Average" stroke="#f59e0b" strokeWidth={2.2} dot={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
-        )
-      }
-      case 'scatter':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <ScatterChart margin={{ top: 12, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="category" dataKey="label" allowDuplicatedCategory={false} tick={{ fontSize: 11 }} />
-              <YAxis type="number" dataKey="value" tick={{ fontSize: 11 }} />
-              <ZAxis type="number" dataKey="value" range={[60, 260]} />
-              <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-              <Scatter name={chart.title || 'Points'} data={data} fill={lineColor} />
-            </ScatterChart>
-          </ResponsiveContainer>
-        )
-      case 'pie':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <PieChart>
-              <Pie
-                data={data}
-                dataKey="value"
-                nameKey="label"
-                cx="50%"
-                cy="50%"
-                outerRadius={98}
-                innerRadius={0}
-                paddingAngle={2}
-                stroke="var(--bg-elevated)"
-                strokeWidth={2}
-              >
-                {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-        )
-      case 'donut':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <PieChart>
-              <Pie
-                data={data}
-                dataKey="value"
-                nameKey="label"
-                cx="50%"
-                cy="50%"
-                outerRadius={98}
-                innerRadius={60}
-                paddingAngle={3}
-                stroke="var(--bg-elevated)"
-                strokeWidth={2}
-              >
-                {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-        )
-      case 'radar':
-        return (
-          <ResponsiveContainer width="100%" height={270}>
-            <RadarChart cx="50%" cy="50%" outerRadius="74%" data={data}>
-              <PolarGrid stroke="var(--border)" />
-              <PolarAngleAxis dataKey="label" tick={{ fill: mutedText, fontSize: 11 }} />
-              <PolarRadiusAxis tick={{ fill: mutedText, fontSize: 10 }} />
-              <Tooltip content={<CustomTooltip />} />
-              <Radar name={chart.title || 'Series'} dataKey="value" stroke={lineColor} fill={lineColor} fillOpacity={0.28} />
-            </RadarChart>
-          </ResponsiveContainer>
-        )
-      case 'waterfall':
-        return <ReactECharts option={getWaterfallOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'funnel':
-        return <ReactECharts option={getFunnelOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'treemap':
-        return <ReactECharts option={getTreemapOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'sunburst':
-        return <ReactECharts option={getSunburstOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'gauge':
-        return <ReactECharts option={getGaugeOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'decomposition_tree':
-        return <ReactECharts option={getDecompositionTreeOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'sankey':
-        return <ReactECharts option={getSankeyOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'network':
-        return <ReactECharts option={getNetworkOption()} style={{ height: 270, width: '100%' }} notMerge />
-      case 'table':
-        return (
-          <div className="table-scroll" style={{ maxHeight: 270, overflowY: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th>Value</th>
-                  <th>Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((d, i) => {
-                  const share = totalValue > 0 ? ((Math.abs(d.value) / totalValue) * 100).toFixed(1) : '0.0'
-                  return (
-                    <tr key={i}>
-                      <td>{d.label}</td>
-                      <td>{d.value.toLocaleString()}</td>
-                      <td>{share}%</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )
-      default:
-        return null
+      case 'bar': return <CustomColumnChart {...common} uid={`col_${index}`} />
+      case 'horizontal_bar': return <CustomHorizontalBarChart {...common} uid={`hbar_${index}`} />
+      case 'line': return <CustomLineChart {...common} isArea={false} uid={`line_${index}`} />
+      case 'area': return <CustomLineChart {...common} isArea uid={`area_${index}`} />
+      case 'step_line': return <CustomStepLineChart {...common} uid={`step_${index}`} />
+      case 'combo': return <CustomComboChart {...common} />
+      case 'ribbon': return <CustomRibbonChart {...common} />
+      case 'stream': return <CustomStreamChart {...common} uid={`stream_${index}`} />
+      case 'control_band': return <CustomControlBandChart {...common} />
+      case 'stacked_100': return <CustomStacked100Chart {...common} />
+      case 'waterfall': return <CustomWaterfallChart {...common} />
+      case 'lollipop': return <CustomLollipopChart {...common} />
+      case 'dot_plot': return <CustomDotPlotChart {...common} />
+      case 'dumbbell': return <CustomDumbbellChart {...common} />
+      case 'slope': return <CustomSlopeChart {...common} />
+      case 'bullet': return <CustomBulletChart {...common} />
+      case 'butterfly': return <CustomButterflyChart {...common} />
+      case 'pareto': return <CustomParetoChart {...common} />
+      case 'histogram': return <CustomHistogramChart {...common} />
+      case 'box_plot': return <CustomBoxPlotChart {...common} />
+      case 'scatter': return <CustomScatterChart {...common} />
+      case 'gantt': return <CustomGanttChart {...common} />
+      case 'pie': return <CustomCircularChart {...common} donut={false} />
+      case 'donut': return <CustomCircularChart {...common} donut />
+      case 'semi_donut': return <CustomSemiDonutChart {...common} />
+      case 'nightingale': return <CustomNightingaleChart {...common} />
+      case 'waffle': return <CustomWaffleChart {...common} />
+      case 'mekko': return <CustomMekkoChart {...common} />
+      case 'funnel': return <CustomFunnelChart {...common} />
+      case 'treemap': return <CustomTreemapChart {...common} />
+      case 'sunburst': return <CustomSunburstChart {...common} />
+      case 'radar': return <CustomRadarChart {...common} />
+      case 'gauge': return <CustomGaugeChart {...common} />
+      case 'heatmap': return <CustomHeatmapChart {...common} />
+      case 'word_cloud': return <CustomWordCloud {...common} />
+      case 'bump': return <CustomBumpRankChart {...common} />
+      case 'decomposition_tree': return <CustomDecompositionTree {...common} />
+      case 'sankey': return <CustomSankeyChart {...common} />
+      case 'network': return <CustomNetworkChart {...common} />
+      case 'kpi_spark': return <CustomKPISparkVisual {...common} />
+      case 'kpi_cards': return <CustomKPICardsGrid {...common} />
+      case 'table': return <CustomTableChart {...common} />
+      default: return <CustomColumnChart {...common} />
     }
   }
 
   return (
     <motion.div
+      ref={cardRef}
       className={`chart-card${isSelected ? ' selected' : ''}`}
       onClick={onSelect}
       style={onSelect ? { cursor: 'pointer' } : undefined}
@@ -528,7 +195,9 @@ export default function ChartCard({ chart, index, visualType, isSelected = false
         </div>
         <div className="chart-header-right" onClick={e => e.stopPropagation()}>
           {data.length > 0 && (
-            <span className="chart-stat-pill">{data.length} pts</span>
+            <span className="chart-stat-pill" title={`Sum: ${total.toLocaleString()} · Avg: ${avg.toLocaleString()}`}>
+              {data.length} pts · Σ {formatCompact(total)}
+            </span>
           )}
           {!visualType ? (
             <div className="chart-type-switcher">
@@ -556,7 +225,98 @@ export default function ChartCard({ chart, index, visualType, isSelected = false
           )}
         </div>
       </div>
-      {renderVisual()}
+
+      {baseData.length > 1 && (
+        <div className="chart-toolbar-row" onClick={e => e.stopPropagation()}>
+          <button
+            type="button"
+            className={`chart-ctrl-btn${sortMode !== 'default' ? ' active' : ''}`}
+            onClick={cycleSort}
+            title="Cycle sort order (Original / High-to-Low / Low-to-High)"
+          >
+            {sortMode === 'asc' ? <ArrowUpNarrowWide size={12} /> : <ArrowDownWideNarrow size={12} />}
+            <span>{sortMode === 'desc' ? 'Sorted ↓' : sortMode === 'asc' ? 'Sorted ↑' : 'Sort'}</span>
+          </button>
+
+          {SCALE_TOGGLE_TYPES.has(chartType) && (
+            <button
+              type="button"
+              className={`chart-ctrl-btn${!anchorZero ? ' active' : ''}`}
+              onClick={() => setAnchorZero(v => !v)}
+              title="Toggle Y-axis scale between 0-baseline and auto-fit range"
+            >
+              <span>{anchorZero ? 'Scale: 0-base' : 'Scale: Auto-fit'}</span>
+            </button>
+          )}
+
+          {sortedData.length > WINDOW_SIZE && (
+            <div className="chart-zoom-controls">
+              <button
+                type="button"
+                className={`chart-ctrl-btn${zoomed ? ' active' : ''}`}
+                onClick={() => { setZoomed(v => !v); setWindowStart(0) }}
+                title="Zoom into an 8-point slice or show all points"
+              >
+                {zoomed ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
+                <span>{zoomed ? `${safeStart + 1}–${safeStart + data.length} of ${sortedData.length}` : 'Zoom slice'}</span>
+              </button>
+              {zoomed && (
+                <>
+                  <button
+                    type="button"
+                    className="chart-ctrl-btn"
+                    disabled={safeStart <= 0}
+                    onClick={() => setWindowStart(s => Math.max(0, s - 2))}
+                    aria-label="Pan left"
+                  >
+                    <ChevronLeft size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="chart-ctrl-btn"
+                    disabled={safeStart >= maxWindowStart}
+                    onClick={() => setWindowStart(s => Math.min(maxWindowStart, s + 2))}
+                    aria-label="Pan right"
+                  >
+                    <ChevronRight size={12} />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {useCanvas && (
+            <span className="chart-ctrl-btn active" title="Automatically switched to HTML5 Canvas + LTTB downsampling for large datasets">
+              Canvas Hi-Density
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="custom-chart-stage">
+        {renderVisual()}
+      </div>
+
+      {tooltip && (
+        <div className="custom-tooltip custom-floating-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+          {tooltip.title && <div className="custom-tooltip-label">{tooltip.title}</div>}
+          {tooltip.rows?.map((row, idx) => (
+            <div key={idx} className="custom-tooltip-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: idx > 0 ? '4px' : '0' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
+                {row.color && <span style={{ width: 7, height: 7, borderRadius: '50%', background: row.color, display: 'inline-block' }} />}
+                {row.label}
+              </span>
+              <strong style={{ color: 'var(--text-primary)', fontSize: '0.78rem', fontWeight: 600 }}>
+                {row.value}
+              </strong>
+            </div>
+          ))}
+          {useCanvas && (
+            <span className="chart-ctrl-btn active" title="Automatically switched to HTML5 Canvas + LTTB downsampling for large datasets">
+              Canvas Hi-Density
+            </span>
+          )}
+        </div>
+      )}
     </motion.div>
   )
 }
