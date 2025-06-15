@@ -78,6 +78,18 @@ const AuthPage = ({ onSuccess, onBack }) => {
       {/* ── LEFT: Hero ── */}
       <div className="auth-left">
         <div className="auth-left-aurora" aria-hidden="true" />
+        <video
+          className="auth-left-video"
+          autoPlay
+          muted
+          loop
+          playsInline
+        >
+          <source
+            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260506_081238_406ed0e3-5d83-436e-a512-0bbff7ec5b95.mp4"
+            type="video/mp4"
+          />
+        </video>
         <div className="auth-left-overlay" />
 
         <motion.div
@@ -173,46 +185,6 @@ const AuthPage = ({ onSuccess, onBack }) => {
             </motion.div>
           )}
 
-          {/* OAuth Providers */}
-          <div className="auth-oauth-grid">
-            <button
-              type="button"
-              className="auth-oauth-btn"
-              onClick={() => {
-                if (!oauthProviders?.google) {
-                  setError('Google OAuth is not configured yet. Set GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in backend/.env.');
-                  return;
-                }
-                startOAuth('google');
-              }}
-              title={oauthProviders?.google ? 'Continue with Google' : 'Configure GOOGLE_CLIENT_ID in backend/.env'}
-              id="oauth-google-btn"
-            >
-              <IconGoogle />
-              <span>Google</span>
-            </button>
-            <button
-              type="button"
-              className="auth-oauth-btn"
-              onClick={() => {
-                if (!oauthProviders?.github) {
-                  setError('GitHub OAuth is not configured yet. Set GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in backend/.env.');
-                  return;
-                }
-                startOAuth('github');
-              }}
-              title={oauthProviders?.github ? 'Continue with GitHub' : 'Configure GITHUB_CLIENT_ID in backend/.env'}
-              id="oauth-github-btn"
-            >
-              <IconGitHub />
-              <span>GitHub</span>
-            </button>
-          </div>
-
-          <div className="auth-oauth-divider">
-            <span>or continue with email</span>
-          </div>
-
           {/* Form */}
           <form className="auth-aurora-form" onSubmit={handleSubmit}>
             <AnimatePresence mode="popLayout">
@@ -296,6 +268,46 @@ const AuthPage = ({ onSuccess, onBack }) => {
               {loading ? 'Processing...' : (isLogin ? 'Sign In' : 'Create Account')}
             </button>
           </form>
+
+          <div className="auth-oauth-divider">
+            <span>or continue with</span>
+          </div>
+
+          {/* OAuth Providers */}
+          <div className="auth-oauth-grid">
+            <button
+              type="button"
+              className="auth-oauth-btn"
+              onClick={() => {
+                if (!oauthProviders?.google) {
+                  setError('Google OAuth is not configured yet. Set GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in backend/.env.');
+                  return;
+                }
+                startOAuth('google');
+              }}
+              title={oauthProviders?.google ? 'Continue with Google' : 'Configure GOOGLE_CLIENT_ID in backend/.env'}
+              id="oauth-google-btn"
+            >
+              <IconGoogle />
+              <span>Google</span>
+            </button>
+            <button
+              type="button"
+              className="auth-oauth-btn"
+              onClick={() => {
+                if (!oauthProviders?.github) {
+                  setError('GitHub OAuth is not configured yet. Set GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in backend/.env.');
+                  return;
+                }
+                startOAuth('github');
+              }}
+              title={oauthProviders?.github ? 'Continue with GitHub' : 'Configure GITHUB_CLIENT_ID in backend/.env'}
+              id="oauth-github-btn"
+            >
+              <IconGitHub />
+              <span>GitHub</span>
+            </button>
+          </div>
 
           <div className="auth-aurora-toggle-row">
             {isLogin ? "Don't have an account?" : 'Already have an account?'}
