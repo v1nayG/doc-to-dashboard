@@ -38,7 +38,10 @@ export default function HighDensityCanvasChart({
     if (!el) return
     const update = () => {
       const rect = el.getBoundingClientRect()
-      if (rect.width > 40) setSize({ width: Math.round(rect.width), height: 272 })
+      if (rect.width > 40) {
+        const nextH = rect.height > 290 ? Math.min(680, Math.round(rect.height)) : 272
+        setSize({ width: Math.round(rect.width), height: nextH })
+      }
     }
     update()
     const ro = new ResizeObserver(update)
