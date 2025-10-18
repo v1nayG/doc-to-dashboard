@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Download, ChevronDown, Image as ImageIcon, FileJson, FileSpreadsheet, FileText, Edit3 } from 'lucide-react'
+import { ThinkingOrb } from 'thinking-orbs'
 import jsPDF from 'jspdf'
 import KPICard from './KPICard'
 import ChartCard from './ChartCard'
@@ -180,7 +181,7 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
               onClick={() => setExportMenuOpen(!exportMenuOpen)}
               disabled={exporting}
             >
-              <Download size={15} strokeWidth={2} />
+              {exporting ? <ThinkingOrb state="shaping" size={20} theme="auto" aria-label="Exporting dashboard" /> : <Download size={15} strokeWidth={2} />}
               {exporting ? 'Exporting…' : 'Export'}
               <ChevronDown 
                 size={14} 

@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { motion as Motion } from 'framer-motion'
+import { ThinkingOrb } from 'thinking-orbs'
 
 const UploadSVG = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -62,7 +63,12 @@ export default function UploadZone({ onUpload, isLoading }) {
           whileTap={{ scale: 0.97 }}
           disabled={isLoading}
         >
-          {isLoading ? 'Processing…' : 'Choose file'}
+          {isLoading ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <ThinkingOrb state="working" size={20} theme="auto" aria-label="Processing document" />
+              Processing…
+            </span>
+          ) : 'Choose file'}
         </Motion.button>
 
         <div className="upload-formats">

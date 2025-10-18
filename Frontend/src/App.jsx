@@ -4,6 +4,7 @@ import { User, LogOut, Settings, ChevronDown, Sun, Moon } from 'lucide-react'
 import axios from 'axios'
 import UploadZone from './components/UploadZone'
 import Dashboard from './components/Dashboard'
+import { ThinkingOrb } from 'thinking-orbs'
 import Loader, { AuthBootLoader, DashboardSkeleton, TopProgressBar } from './components/Loader'
 import Sidebar from './components/Sidebar'
 import AuthPage from './pages/AuthPage'
@@ -472,7 +473,7 @@ export default function App() {
 
                   {isLoading ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '1.5rem 0', gap: '12px' }}>
-                      <div className="loader-spinner" style={{ width: '32px', height: '32px', border: '3px solid var(--border-strong)', borderTop: '3px solid var(--accent)' }} />
+                      <ThinkingOrb state="solving" size={32} theme="auto" aria-label="Decrypting and analyzing file" />
                       <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Decrypting and analyzing file…</p>
                     </div>
                   ) : (

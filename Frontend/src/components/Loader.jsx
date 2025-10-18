@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { ThinkingOrb } from 'thinking-orbs'
+
+// Uses thinking-orbs (MIT License, Copyright (c) 2026 Jakub Antalik)
 
 const PIPELINE_STEPS = [
-  { label: 'Parsing document & page locators' },
-  { label: 'Chunking & Vector DB indexing' },
-  { label: 'Multi-model AI extraction' },
-  { label: 'Assembling KPIs & charts' },
+  { label: 'Parsing document & page locators', orb: 'searching', aria: 'Searching document structure' },
+  { label: 'Chunking & Vector DB indexing', orb: 'weaving', aria: 'Weaving document chunks' },
+  { label: 'Multi-model AI extraction', orb: 'solving', aria: 'Extracting metrics and insights' },
+  { label: 'Assembling KPIs & charts', orb: 'shaping', aria: 'Shaping dashboard visuals' },
 ]
 const STEP_DURATIONS = [900, 1400, 2400, 1200]
 
@@ -144,27 +147,14 @@ export default function Loader({ fileName = '' }) {
           <span className="pipeline-timer">{(elapsedMs / 1000).toFixed(1)}s</span>
         </div>
 
-        {/* Document Scan -> Data Stream -> Chart Assembly Animation */}
-        <div className="pipeline-stage" aria-hidden="true">
-          <div className="pipeline-doc-box">
-            <div className="pipeline-doc-line w80" />
-            <div className="pipeline-doc-line w60" />
-            <div className="pipeline-doc-line w90" />
-            <div className="pipeline-doc-line w50" />
-            <div className="pipeline-scan-beam" />
-          </div>
-
-          <div className="pipeline-stream">
-            <span className="pipeline-packet" />
-            <span className="pipeline-packet p2" />
-          </div>
-
-          <div className="pipeline-chart-box">
-            <span className="pipeline-bar b1" />
-            <span className="pipeline-bar b2" />
-            <span className="pipeline-bar b3" />
-            <span className="pipeline-bar b4" />
-          </div>
+        {/* Active ThinkingOrb synced to pipeline stage */}
+        <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 14px' }}>
+          <ThinkingOrb
+            state={PIPELINE_STEPS[currentStep].orb}
+            size={64}
+            theme="auto"
+            aria-label={PIPELINE_STEPS[currentStep].aria}
+          />
         </div>
 
         <div className="loader-label">

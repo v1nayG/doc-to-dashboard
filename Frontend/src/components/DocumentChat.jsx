@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { Download, MessageSquare, Network, Pencil, Plus, Search, Send, Sparkles, Trash2 } from 'lucide-react'
+import { ThinkingOrb } from 'thinking-orbs'
 import ChartCard from './ChartCard'
 import RelationshipGraph from './RelationshipGraph'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 const STEP_LABELS = { plan: 'Planning', retrieve: 'Retrieving evidence', analyze: 'Computing facts', synthesize: 'Writing answer', verify: 'Verifying' }
+const STEP_ORB_STATES = { plan: 'solving', retrieve: 'searching', analyze: 'weaving', synthesize: 'composing', verify: 'solving' }
 const VERDICT_LABELS = { supported: 'Verified against documents', partially_supported: 'Partially verified', unsupported: 'Not supported by documents', unverified: 'Verification unavailable', skipped: 'Verification skipped' }
 
 const authHeaders = () => {
@@ -58,6 +60,7 @@ export default function DocumentChat({ documents, activeDocumentId }) {
   const [analysis, setAnalysis] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState(null)
+  const [searching, setSearching] = useState(false)
 
   const refreshConversations = () => axios.get(`${API_BASE}/chat`, { params: { limit: 30 } })
     .then(response => setConversations(response.data.data || []))
@@ -193,12 +196,16 @@ export default function DocumentChat({ documents, activeDocumentId }) {
 
   const runSearch = async event => {
     event.preventDefault()
-    if (!searchQuery.trim()) return
+    if (!searchQuery.trim() || searching) return
+    setSearching(true)
+    setError('')
     try {
       const response = await axios.get(`${API_BASE}/insights/search`, { params: { q: searchQuery.trim(), limit: 10 } })
       setSearchResults(response.data.results)
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Search failed.')
+    } finally {
+      setSearching(false)
     }
   }
 
@@ -246,7 +253,17 @@ export default function DocumentChat({ documents, activeDocumentId }) {
 
       {panel && (
         <div className="chat-panel">
-          {panelLoading && <div className="chat-muted">Building view…</div>}
+          {panelLoading && (
+            <div className="chat-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <ThinkingOrb
+                state={panel === 'graph' ? 'weaving' : 'solving'}
+                size={20}
+                theme="auto"
+                aria-label={panel === 'graph' ? 'Mapping relationships' : 'Analyzing insights'}
+              />
+              <span>{panel === 'graph' ? 'Mapping relationships…' : 'Analyzing insights…'}</span>
+            </div>
+          )}
           {panel === 'graph' && graph && <RelationshipGraph key={graph.durationMs + graph.nodes.length} graph={graph} />}
           {panel === 'insights' && analysis && (
             <div className="chat-insights">
@@ -272,7 +289,10 @@ export default function DocumentChat({ documents, activeDocumentId }) {
           {panel === 'search' && (
             <form className="chat-composer" onSubmit={runSearch}>
               <input className="input-field chat-input" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search across all your documents…" aria-label="Search all documents" />
-              <button className="btn btn-primary chat-send-button" type="submit" disabled={!searchQuery.trim()}><Search size={15} /> Search</button>
+              <button className="btn btn-primary chat-send-button" type="submit" disabled={searching || !searchQuery.trim()}>
+                {searching ? <ThinkingOrb state="searching" size={20} theme="auto" aria-label="Searching files" /> : <Search size={15} />}
+                {searching ? 'Searching…' : 'Search'}
+              </button>
             </form>
           )}
           {panel === 'search' && searchResults && (
@@ -309,12 +329,25 @@ export default function DocumentChat({ documents, activeDocumentId }) {
             {message.charts?.map((chart, chartIndex) => <ChartCard key={chart.id || chartIndex} chart={chart} index={chartIndex} />)}
           </article>
         ))}
-        {sending && steps.length > 0 && (
-          <div className="chat-steps" aria-label="Agent progress">
-            {steps.map(step => (
-              <span key={step.step} className={`chat-step ${step.status}`}>{STEP_LABELS[step.step] || step.step}{step.detail && step.status === 'completed' ? ` · ${step.detail}` : ''}</span>
-            ))}
-          </div>
+        {sending && (
+          <article className="chat-message assistant" aria-live="polite">
+            <div className="chat-message-role" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <ThinkingOrb
+                state={STEP_ORB_STATES[steps.find(s => s.status !== 'completed')?.step] || 'working'}
+                size={64}
+                theme="auto"
+                aria-label="DocDash is thinking"
+              />
+              <span>DocDash</span>
+            </div>
+            {steps.length > 0 && (
+              <div className="chat-steps" aria-label="Agent progress" style={{ marginTop: 8 }}>
+                {steps.map(step => (
+                  <span key={step.step} className={`chat-step ${step.status}`}>{STEP_LABELS[step.step] || step.step}{step.detail && step.status === 'completed' ? ` · ${step.detail}` : ''}</span>
+                ))}
+              </div>
+            )}
+          </article>
         )}
       </div>
 
@@ -331,7 +364,7 @@ export default function DocumentChat({ documents, activeDocumentId }) {
           disabled={sending || !documents.length}
         />
         <button className="btn btn-primary chat-send-button" type="submit" disabled={sending || !input.trim() || !documents.length}>
-          <Send size={15} />
+          {sending ? <ThinkingOrb state="working" size={20} theme="auto" aria-label="Working" /> : <Send size={15} />}
           {sending ? 'Working…' : 'Send'}
         </button>
       </form>

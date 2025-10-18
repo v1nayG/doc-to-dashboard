@@ -1,5 +1,6 @@
 import { useState, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ThinkingOrb } from 'thinking-orbs';
 import AuthContext from '../context/AuthContext';
 import '../auth-aurora.css';
 
@@ -291,7 +292,7 @@ const AuthPage = ({ onSuccess, onBack }) => {
               disabled={loading}
               id="auth-submit"
             >
-              {loading && <span className="auth-aurora-spinner" />}
+              {loading && <ThinkingOrb state="connecting" size={20} theme="auto" aria-label="Signing in" />}
               {loading ? 'Processing...' : (isLogin ? 'Sign In' : 'Create Account')}
             </button>
           </form>
