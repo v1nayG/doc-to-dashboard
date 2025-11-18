@@ -4,7 +4,7 @@ import { User, LogOut, Settings, ChevronDown, Sun, Moon } from 'lucide-react'
 import axios from 'axios'
 import UploadZone from './components/UploadZone'
 import Dashboard from './components/Dashboard'
-import Loader from './components/Loader'
+import Loader, { AuthBootLoader, DashboardSkeleton, TopProgressBar } from './components/Loader'
 import Sidebar from './components/Sidebar'
 import AuthPage from './pages/AuthPage'
 import LandingPage from './pages/LandingPage'
@@ -35,6 +35,10 @@ export default function App() {
   const { user, loading: authLoading, error: authError, logout } = useContext(AuthContext)
   const [dashboardData, setDashboardData] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [loadingMode, setLoadingMode] = useState('upload')
+  const [loadingFileName, setLoadingFileName] = useState('')
+  const [routeLoading, setRouteLoading] = useState(false)
+  const routeTimerRef = useRef(null)
   const [error, setError] = useState(null)
   const [history, setHistory] = useState([])
   const [activeId, setActiveId] = useState(null)
@@ -73,8 +77,11 @@ export default function App() {
     // always unlock scroll when leaving auth page
     document.body.style.overflow = ''
     window.scrollTo(0, 0)
+    if (routeTimerRef.current) clearTimeout(routeTimerRef.current)
+    setRouteLoading(true)
     window.history.pushState({ page: nextPage }, '', window.location.pathname)
     setPage(nextPage)
+    routeTimerRef.current = setTimeout(() => setRouteLoading(false), 450)
   }
 
   // Handle browser back/forward buttons
@@ -116,6 +123,8 @@ export default function App() {
     const files = (Array.isArray(inputFiles) ? inputFiles : [inputFiles]).filter(Boolean)
     if (!files.length) return
     const isBatch = files.length > 1
+    setLoadingMode('upload')
+    setLoadingFileName(isBatch ? `${files.length} documents` : files[0].name)
     setIsLoading(true)
     setError(null)
     setDashboardData(null)
@@ -195,6 +204,7 @@ export default function App() {
     const docId = doc._id ? doc._id.toString() : null;
     setActiveId(docId)
     console.log('[history] activeId set to:', docId);
+    setLoadingMode('history')
     setIsLoading(true)
     setError(null)
     try {
@@ -259,63 +269,66 @@ export default function App() {
     navigate(PAGE.LANDING)
   }
 
-  // Auth loading spinner
+  // Auth loading state
   if (authLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        background: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <Loader />
-      </div>
-    )
+    return <AuthBootLoader />
   }
 
   // ── User Profile Page ───────────────────────
   if (page === PAGE.PROFILE && user) {
     return (
-      <UserProfile user={user} onBack={() => navigate(PAGE.APP)} />
+      <>
+        <TopProgressBar active={routeLoading} />
+        <UserProfile user={user} onBack={() => navigate(PAGE.APP)} />
+      </>
     )
   }
 
   // ── Landing Page ────────────────────────────
   if (page === PAGE.LANDING) {
     return (
-      <LandingPage
-        onGetStarted={() => {
-          if (user) {
-            navigate(PAGE.APP)
-          } else {
-            navigate(PAGE.AUTH)
-          }
-        }}
-      />
+      <>
+        <TopProgressBar active={routeLoading} />
+        <LandingPage
+          onGetStarted={() => {
+            if (user) {
+              navigate(PAGE.APP)
+            } else {
+              navigate(PAGE.AUTH)
+            }
+          }}
+        />
+      </>
     )
   }
 
   // ── Chart Gallery ─────────────────────────────
   if (page === 'gallery') {
     return (
-      <ChartGallery onBack={() => navigate(PAGE.APP)} />
+      <>
+        <TopProgressBar active={routeLoading} />
+        <ChartGallery onBack={() => navigate(PAGE.APP)} />
+      </>
     )
   }
 
   // ── Auth Page ───────────────────────────────
   if (page === PAGE.AUTH || (!user && page !== PAGE.LANDING)) {
     return (
-      <AuthPage
-        onSuccess={() => navigate(PAGE.APP)}
-        onBack={() => navigate(PAGE.LANDING)}
-      />
+      <>
+        <TopProgressBar active={routeLoading} />
+        <AuthPage
+          onSuccess={() => navigate(PAGE.APP)}
+          onBack={() => navigate(PAGE.LANDING)}
+        />
+      </>
     )
   }
 
   // ── Main App ────────────────────────────────
   return (
     <div className="app">
+      <TopProgressBar active={routeLoading} />
       {/* Navbar */}
       <nav className="navbar">
         <div className="navbar-logo">
@@ -422,7 +435,9 @@ export default function App() {
 
         <div className="content-area">
           <AnimatePresence>
-            {isLoading && !passwordPromptOpen && <Loader />}
+            {isLoading && loadingMode === 'upload' && !passwordPromptOpen && (
+              <Loader fileName={loadingFileName} />
+            )}
           </AnimatePresence>
 
           {/* Password Prompt Modal */}
@@ -498,7 +513,9 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          {!dashboardData ? (
+          {isLoading && loadingMode === 'history' ? (
+            <DashboardSkeleton />
+          ) : !dashboardData ? (
             <>
               {/* Upload Hero */}
               <div style={{
