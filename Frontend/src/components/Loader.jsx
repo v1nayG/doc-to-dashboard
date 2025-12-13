@@ -111,7 +111,6 @@ export function DashboardSkeleton() {
  */
 export default function Loader({ fileName = '' }) {
   const [currentStep, setCurrentStep] = useState(0)
-  const [elapsedMs, setElapsedMs] = useState(0)
 
   useEffect(() => {
     let step = 0
@@ -124,61 +123,34 @@ export default function Loader({ fileName = '' }) {
       }
     }
     timerId = setTimeout(advance, STEP_DURATIONS[0])
-    const clock = setInterval(() => setElapsedMs((ms) => ms + 100), 100)
-    return () => {
-      clearTimeout(timerId)
-      clearInterval(clock)
-    }
+    return () => clearTimeout(timerId)
   }, [])
 
   return (
     <div className="loader-overlay">
       <motion.div
-        className="loader-card pipeline-loader-card"
+        className="loader-bare"
         initial={{ opacity: 0, y: 8, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 6, scale: 0.97 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="pipeline-meta-row">
-          <span className="pipeline-status-pill">
-            PROCESSING
-          </span>
-          <span className="pipeline-timer">{(elapsedMs / 1000).toFixed(1)}s</span>
-        </div>
-
         {/* Active ThinkingOrb synced to pipeline stage */}
-        <div className="thinking-orb-hero" style={{ width: 104, height: 104, margin: '8px auto 16px' }}>
+        <div className="thinking-orb-hero" style={{ width: 112, height: 112, marginBottom: 14 }}>
           <ThinkingOrb
             state={PIPELINE_STEPS[currentStep].orb}
             size={64}
             theme="auto"
             aria-label={PIPELINE_STEPS[currentStep].aria}
-            style={{ transform: 'scale(1.4)' }}
+            style={{ transform: 'scale(1.5)' }}
           />
         </div>
 
         <div className="loader-label">
           {fileName ? `Analyzing ${fileName}` : 'Analyzing document'}
         </div>
-        <div className="loader-sublabel">
-          Extracting structured metrics and indexing passages
-        </div>
-
-        <div className="loader-steps">
-          {PIPELINE_STEPS.map((step, i) => (
-            <div
-              key={step.label}
-              className={`loader-step ${i < currentStep ? 'done' : i === currentStep ? 'active' : ''}`}
-            >
-              {i === currentStep ? (
-                <ThinkingOrb state={step.orb} size={20} theme="auto" aria-hidden="true" />
-              ) : (
-                <span className="step-dot" />
-              )}
-              <span>{step.label}</span>
-            </div>
-          ))}
+        <div className="loader-sublabel" style={{ marginBottom: 0 }}>
+          {PIPELINE_STEPS[currentStep].label}…
         </div>
       </motion.div>
     </div>

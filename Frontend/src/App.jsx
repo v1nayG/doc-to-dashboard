@@ -226,7 +226,11 @@ export default function App() {
     try {
       await axios.delete(`${API_BASE}/history/${id}`)
       setHistory(prev => prev.filter(d => d._id !== id))
-      if (activeId === id) { setDashboardData(null); setActiveId(null) }
+      if (activeId === id) {
+        setDashboardData(null)
+        setWorkspaceView('dashboard')
+        setActiveId(null)
+      }
     } catch (_) {}
   }
 

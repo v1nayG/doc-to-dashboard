@@ -384,6 +384,51 @@ body {
   color: var(--red);
   background: var(--red-dim);
 }
+.history-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.history-confirm-text {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.history-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.history-confirm-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.history-confirm-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.history-confirm-btn.danger {
+  background: var(--red-dim);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--red);
+}
+.history-confirm-btn.danger:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
 .sidebar-empty {
   padding: 3rem 1.25rem;
   display: flex;
@@ -789,6 +834,14 @@ body {
   width: 390px;
   max-width: calc(100vw - 32px);
   box-shadow: var(--shadow-md);
+}
+.loader-bare {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: calc(100vw - 32px);
+  padding: 1rem;
 }
 
 /* 1. AuthBootLoader & ThinkingOrb centering */

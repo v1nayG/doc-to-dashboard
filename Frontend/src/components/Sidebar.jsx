@@ -20,6 +20,7 @@ const formatDate = (dateStr) => {
 
 export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }) {
   const [query, setQuery] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
 
   const filteredHistory = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -97,14 +98,19 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
         ) : (
           <AnimatePresence>
             {filteredHistory.map((doc, i) => {
-              const isActive = activeId === (doc._id?.toString() || i)
+              const docId = doc._id?.toString()
+              const isActive = activeId === (docId || i)
+              const isConfirming = Boolean(docId && confirmDeleteId === docId)
               const docType = doc.dashboardData?.document_type
 
               return (
                 <motion.div
                   key={doc._id || i}
                   className={`history-item ${isActive ? 'active' : ''}`}
-                  onClick={() => onSelect(doc)}
+                  onClick={() => {
+                    setConfirmDeleteId(null)
+                    onSelect(doc)
+                  }}
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -10 }}
@@ -162,7 +168,10 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
                       <button
                         type="button"
                         className="history-del-btn"
-                        onClick={(e) => { e.stopPropagation(); onDelete(doc._id) }}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setConfirmDeleteId(prev => (prev === docId ? null : docId))
+                        }}
                         title="Delete"
                         aria-label={`Delete ${doc.fileName}`}
                       >
@@ -170,6 +179,31 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
                       </button>
                     )}
                   </div>
+
+                  {isConfirming && (
+                    <div className="history-confirm-row" onClick={(e) => e.stopPropagation()}>
+                      <span className="history-confirm-text">Delete document?</span>
+                      <div className="history-confirm-actions">
+                        <button
+                          type="button"
+                          className="history-confirm-btn danger"
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            onDelete(doc._id)
+                          }}
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="history-confirm-btn"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               )
             })}
