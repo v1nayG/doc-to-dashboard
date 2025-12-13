@@ -1,15 +1,52 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, ChevronDown, Image as ImageIcon, FileJson, FileSpreadsheet, FileText, Edit3, Plus } from 'lucide-react'
+import { Download, ChevronDown, Edit3, Plus, MessageSquare } from 'lucide-react'
 import { ThinkingOrb } from 'thinking-orbs'
 import jsPDF from 'jspdf'
 import KPICard from './KPICard'
 import ChartCard from './ChartCard'
 import DataEditor from './DataEditor'
-import DocumentChat from './DocumentChat'
 import domtoimage from 'dom-to-image-more'
 
-export default function Dashboard({ data, documents = [], onReset, onUpdateDocument }) {
+const PdfLogo = () => (
+  <svg className="format-logo" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <path d="M5 2.5A1.5 1.5 0 0 1 6.5 1h7.586a1.5 1.5 0 0 1 1.06.44l3.914 3.914A1.5 1.5 0 0 1 19.5 6.414V21.5A1.5 1.5 0 0 1 18 23H6.5A1.5 1.5 0 0 1 5 21.5v-19Z" fill="#DC2626" />
+    <path d="M14 1v4a1.5 1.5 0 0 0 1.5 1.5h4" fill="#FCA5A5" />
+    <rect x="2.5" y="12.5" width="15" height="7" rx="1.5" fill="#991B1B" />
+    <text x="10" y="17.7" textAnchor="middle" fill="#FFFFFF" fontSize="5.4" fontWeight="800" fontFamily="Inter, system-ui, sans-serif" letterSpacing="0.4">PDF</text>
+  </svg>
+)
+
+const PngLogo = () => (
+  <svg className="format-logo" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <rect x="2" y="2" width="20" height="20" rx="4" fill="#2563EB" />
+    <circle cx="8.5" cy="8.5" r="2" fill="#BFDBFE" />
+    <path d="M4.5 16.5 9.5 11.5l3.5 3.5 2.5-2.5 4 4H4.5Z" fill="#EFF6FF" />
+    <rect x="2" y="15.5" width="20" height="6.5" rx="2" fill="#1D4ED8" />
+    <text x="12" y="20.4" textAnchor="middle" fill="#FFFFFF" fontSize="5.2" fontWeight="800" fontFamily="Inter, system-ui, sans-serif" letterSpacing="0.5">PNG</text>
+  </svg>
+)
+
+const CsvLogo = () => (
+  <svg className="format-logo" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <path d="M5 2.5A1.5 1.5 0 0 1 6.5 1h7.586a1.5 1.5 0 0 1 1.06.44l3.914 3.914A1.5 1.5 0 0 1 19.5 6.414V21.5A1.5 1.5 0 0 1 18 23H6.5A1.5 1.5 0 0 1 5 21.5v-19Z" fill="#16A34A" />
+    <path d="M14 1v4a1.5 1.5 0 0 0 1.5 1.5h4" fill="#86EFAC" />
+    <path d="M8 8.5h8M8 11h8M12 7v5.5" stroke="#DCFCE7" strokeWidth="1.2" strokeLinecap="round" />
+    <rect x="2.5" y="13" width="15" height="7" rx="1.5" fill="#14532D" />
+    <text x="10" y="18.2" textAnchor="middle" fill="#FFFFFF" fontSize="5.3" fontWeight="800" fontFamily="Inter, system-ui, sans-serif" letterSpacing="0.4">CSV</text>
+  </svg>
+)
+
+const JsonLogo = () => (
+  <svg className="format-logo" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <rect x="2" y="2" width="20" height="20" rx="4" fill="#D97706" />
+    <path d="M9.2 6.5c-1.1 0-1.6.6-1.6 1.6v1.4c0 .7-.4 1.1-1.1 1.3.7.2 1.1.6 1.1 1.3v1.4c0 1 .5 1.6 1.6 1.6M14.8 6.5c1.1 0 1.6.6 1.6 1.6v1.4c0 .7.4 1.1 1.1 1.3-.7.2-1.1.6-1.1 1.3v1.4c0 1-.5 1.6-1.6 1.6" stroke="#FEF3C7" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="2" y="15.5" width="20" height="6.5" rx="2" fill="#92400E" />
+    <text x="12" y="20.4" textAnchor="middle" fill="#FFFFFF" fontSize="4.9" fontWeight="800" fontFamily="Inter, system-ui, sans-serif" letterSpacing="0.3">JSON</text>
+  </svg>
+)
+
+export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToChat }) {
   const [exporting, setExporting] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
@@ -176,6 +213,12 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
           )}
         </div>
         <div className="dashboard-actions">
+          {onSwitchToChat && (
+            <button type="button" className="btn btn-ghost" onClick={onSwitchToChat}>
+              <MessageSquare size={14} />
+              Switch to Chat
+            </button>
+          )}
           <button type="button" className="btn btn-ghost" onClick={() => setIsEditing(true)}>
             <Edit3 size={14} />
             Edit data
@@ -210,19 +253,19 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
                   transition={{ duration: 0.15 }}
                 >
                   <button className="dropdown-item" onClick={() => { handleExportPDF(); setExportMenuOpen(false); }}>
-                    <FileText size={14} strokeWidth={2} />
+                    <PdfLogo />
                     Download PDF Report
                   </button>
                   <button className="dropdown-item" onClick={() => { handleExportPNG(); setExportMenuOpen(false); }}>
-                    <ImageIcon size={14} strokeWidth={2} />
+                    <PngLogo />
                     Download PNG Image
                   </button>
                   <button className="dropdown-item" onClick={() => { handleExportCSV(); setExportMenuOpen(false); }}>
-                    <FileSpreadsheet size={14} strokeWidth={2} />
+                    <CsvLogo />
                     Download CSV Tables
                   </button>
                   <button className="dropdown-item" onClick={() => { handleExportJSON(); setExportMenuOpen(false); }}>
-                    <FileJson size={14} strokeWidth={2} />
+                    <JsonLogo />
                     Download JSON Data
                   </button>
                 </motion.div>
@@ -323,7 +366,6 @@ export default function Dashboard({ data, documents = [], onReset, onUpdateDocum
           </div>
         )}
       </div>
-      <DocumentChat documents={documents} activeDocumentId={currentData._id ? String(currentData._id) : ''} />
     </motion.div>
   )
 }

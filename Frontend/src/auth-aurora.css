@@ -418,19 +418,6 @@
   cursor: not-allowed;
 }
 
-.auth-aurora-spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid rgba(0,0,0,0.2);
-  border-top-color: #000;
-  border-radius: 50%;
-  animation: aurora-spin 0.7s linear infinite;
-}
-
-@keyframes aurora-spin {
-  to { transform: rotate(360deg); }
-}
-
 /* Toggle */
 .auth-aurora-toggle-row {
   text-align: center;

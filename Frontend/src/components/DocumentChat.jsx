@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { Download, MessageSquare, Network, Pencil, Plus, Search, Send, Sparkles, Trash2 } from 'lucide-react'
+import { Download, FileText, LayoutDashboard, MessageSquare, Network, Pencil, Plus, Search, Send, Sparkles, Trash2 } from 'lucide-react'
 import { ThinkingOrb } from 'thinking-orbs'
 import ChartCard from './ChartCard'
 import RelationshipGraph from './RelationshipGraph'
@@ -45,8 +45,14 @@ const downloadBlob = (content, fileName, type) => {
   URL.revokeObjectURL(url)
 }
 
-export default function DocumentChat({ documents, activeDocumentId }) {
-  const [selectedIds, setSelectedIds] = useState(activeDocumentId ? [activeDocumentId] : [])
+export default function DocumentChat({ documents = [], activeDocumentId, activeDocument = null, onSwitchToDashboard }) {
+  const selectedIds = useMemo(() => (activeDocumentId ? [activeDocumentId] : []), [activeDocumentId])
+  const resolvedDocument = useMemo(
+    () => activeDocument || documents.find(doc => String(doc._id) === activeDocumentId) || null,
+    [activeDocument, documents, activeDocumentId]
+  )
+  const documentTitle = resolvedDocument?.title || resolvedDocument?.dashboardData?.title || resolvedDocument?.fileName || 'Current Dashboard'
+  const documentFileName = resolvedDocument?.fileName || ''
   const [conversations, setConversations] = useState([])
   const [conversationId, setConversationId] = useState('')
   const [messages, setMessages] = useState([])
@@ -68,15 +74,22 @@ export default function DocumentChat({ documents, activeDocumentId }) {
 
   useEffect(() => { refreshConversations() }, [])
 
-  const selectedDocuments = useMemo(() => documents.filter(document => selectedIds.includes(String(document._id))), [documents, selectedIds])
-
-  const toggleDocument = id => {
-    setSelectedIds(current => current.includes(id)
-      ? current.filter(selectedId => selectedId !== id)
-      : current.length < 5 ? [...current, id] : current)
+  useEffect(() => {
+    setConversationId('')
+    setMessages([])
+    setSteps([])
+    setError('')
+    setPanel(null)
     setGraph(null)
     setAnalysis(null)
-  }
+    setSearchResults(null)
+  }, [activeDocumentId])
+
+  const scopedConversations = useMemo(() => (
+    activeDocumentId
+      ? conversations.filter(conversation => Array.isArray(conversation.documents) && conversation.documents.some(id => String(id) === activeDocumentId))
+      : conversations
+  ), [conversations, activeDocumentId])
 
   const startNewConversation = () => {
     setConversationId('')
@@ -93,7 +106,6 @@ export default function DocumentChat({ documents, activeDocumentId }) {
     try {
       const response = await axios.get(`${API_BASE}/chat/${id}`)
       setMessages(response.data.data.messages || [])
-      setSelectedIds((response.data.data.documents || []).map(document => String(document)))
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Could not load this conversation.')
     }
@@ -135,7 +147,7 @@ export default function DocumentChat({ documents, activeDocumentId }) {
     event.preventDefault()
     const message = input.trim()
     if (!message || sending) return
-    if (!selectedIds.length) { setError('Select at least one document for this conversation.'); return }
+    if (!selectedIds.length) { setError('No active dashboard document is available for this conversation.'); return }
 
     setSending(true)
     setError('')
@@ -176,7 +188,7 @@ export default function DocumentChat({ documents, activeDocumentId }) {
     setPanel(name)
     setError('')
     if (name === 'search') return
-    if (!selectedIds.length) { setError('Select at least one document first.'); return }
+    if (!selectedIds.length) { setError('No active dashboard document is available.'); return }
     setPanelLoading(true)
     try {
       if (name === 'graph' && !graph) {
@@ -213,13 +225,19 @@ export default function DocumentChat({ documents, activeDocumentId }) {
     <section className="chat-card document-chat" aria-labelledby="document-chat-title">
       <div className="document-chat-header">
         <div>
-          <div className="section-label" id="document-chat-title">Chat with documents</div>
-          <p className="chat-subtitle">Grounded answers with passage citations, computed facts, and verification across up to five files.</p>
+          <div className="section-label" id="document-chat-title">Chat with dashboard</div>
+          <p className="chat-subtitle">Grounded answers with passage citations, computed facts, and verification for this dashboard.</p>
         </div>
         <div className="document-chat-actions">
+          {onSwitchToDashboard && (
+            <button type="button" className="btn btn-ghost" onClick={onSwitchToDashboard}>
+              <LayoutDashboard size={14} />
+              Switch to Dashboard
+            </button>
+          )}
           <select className="input-field chat-conversation-select" value={conversationId} onChange={event => loadConversation(event.target.value)} aria-label="Saved conversations">
             <option value="">New conversation</option>
-            {conversations.map(conversation => <option key={conversation._id} value={conversation._id}>{conversation.title}</option>)}
+            {scopedConversations.map(conversation => <option key={conversation._id} value={conversation._id}>{conversation.title}</option>)}
           </select>
           <button type="button" className="btn btn-ghost chat-new-button" onClick={startNewConversation} title="Start a new conversation"><Plus size={15} /></button>
           {conversationId && (
@@ -232,32 +250,28 @@ export default function DocumentChat({ documents, activeDocumentId }) {
         </div>
       </div>
 
-      <div className="chat-document-list" aria-label="Documents in this conversation">
-        {documents.map(document => {
-          const id = String(document._id)
-          return (
-            <label key={id} className="chat-document-option">
-              <input type="checkbox" checked={selectedIds.includes(id)} disabled={!selectedIds.includes(id) && selectedIds.length >= 5} onChange={() => toggleDocument(id)} />
-              <span>{document.fileName || document.dashboardData?.title || 'Document'}</span>
-            </label>
-          )
-        })}
-        {!documents.length && <span className="chat-muted">No saved documents are available.</span>}
+      <div className="chat-active-doc-bar" aria-label="Active dashboard document">
+        <FileText size={14} />
+        <span className="chat-active-doc-label">Active dashboard:</span>
+        <strong className="chat-active-doc-name">{documentTitle}</strong>
+        {documentFileName && documentFileName !== documentTitle && (
+          <span className="chat-active-doc-file">({documentFileName})</span>
+        )}
       </div>
 
       <div className="chat-tools">
         <button type="button" className={`btn btn-ghost${panel === 'graph' ? ' active' : ''}`} onClick={() => openPanel('graph')}><Network size={14} /> Data map</button>
-        <button type="button" className={`btn btn-ghost${panel === 'insights' ? ' active' : ''}`} onClick={() => openPanel('insights')}><Sparkles size={14} /> Insights{selectedDocuments.length > 1 ? ' & compare' : ''}</button>
+        <button type="button" className={`btn btn-ghost${panel === 'insights' ? ' active' : ''}`} onClick={() => openPanel('insights')}><Sparkles size={14} /> Insights</button>
         <button type="button" className={`btn btn-ghost${panel === 'search' ? ' active' : ''}`} onClick={() => openPanel('search')}><Search size={14} /> Search all files</button>
       </div>
 
       {panel && (
         <div className="chat-panel">
           {panelLoading && (
-            <div className="chat-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <div className="chat-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
               <ThinkingOrb
                 state={panel === 'graph' ? 'weaving' : 'solving'}
-                size={20}
+                size={32}
                 theme="auto"
                 aria-label={panel === 'graph' ? 'Mapping relationships' : 'Analyzing insights'}
               />
@@ -307,7 +321,7 @@ export default function DocumentChat({ documents, activeDocumentId }) {
 
       <div className="chat-message-list" aria-live="polite">
         {!messages.length && (
-          <div className="chat-empty-state"><MessageSquare size={18} /><span>Ask a question about the selected documents.</span></div>
+          <div className="chat-empty-state"><MessageSquare size={18} /><span>Ask a question about this dashboard.</span></div>
         )}
         {messages.map((message, index) => (
           <article className={`chat-message ${message.role}`} key={`${index}-${message.role}`}>
@@ -331,13 +345,16 @@ export default function DocumentChat({ documents, activeDocumentId }) {
         ))}
         {sending && (
           <article className="chat-message assistant" aria-live="polite">
-            <div className="chat-message-role" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <ThinkingOrb
-                state={STEP_ORB_STATES[steps.find(s => s.status !== 'completed')?.step] || 'working'}
-                size={64}
-                theme="auto"
-                aria-label="DocDash is thinking"
-              />
+            <div className="chat-message-role" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 6 }}>
+              <div className="thinking-orb-hero" style={{ width: 84, height: 84, flexShrink: 0 }}>
+                <ThinkingOrb
+                  state={STEP_ORB_STATES[steps.find(s => s.status !== 'completed')?.step] || 'working'}
+                  size={64}
+                  theme="auto"
+                  aria-label="DocDash is thinking"
+                  style={{ transform: 'scale(1.25)' }}
+                />
+              </div>
               <span>DocDash</span>
             </div>
             {steps.length > 0 && (
@@ -357,13 +374,13 @@ export default function DocumentChat({ documents, activeDocumentId }) {
           className="input-field chat-input"
           value={input}
           onChange={event => setInput(event.target.value)}
-          placeholder="Ask a question, request a chart, or compare the selected files…"
+          placeholder="Ask a question or request a chart from this dashboard…"
           maxLength={4000}
           rows={2}
-          aria-label="Message about selected documents"
-          disabled={sending || !documents.length}
+          aria-label="Message about this dashboard"
+          disabled={sending || !activeDocumentId}
         />
-        <button className="btn btn-primary chat-send-button" type="submit" disabled={sending || !input.trim() || !documents.length}>
+        <button className="btn btn-primary chat-send-button" type="submit" disabled={sending || !input.trim() || !activeDocumentId}>
           {sending ? <ThinkingOrb state="working" size={20} theme="auto" aria-label="Working" /> : <Send size={15} />}
           {sending ? 'Working…' : 'Send'}
         </button>

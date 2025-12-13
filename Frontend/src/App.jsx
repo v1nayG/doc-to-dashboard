@@ -7,6 +7,7 @@ import {
 import axios from 'axios'
 import UploadZone from './components/UploadZone'
 import Dashboard from './components/Dashboard'
+import DocumentChat from './components/DocumentChat'
 import { ThinkingOrb } from 'thinking-orbs'
 import Loader, { AuthBootLoader, DashboardSkeleton, TopProgressBar } from './components/Loader'
 import Sidebar from './components/Sidebar'
@@ -50,6 +51,7 @@ export default function App() {
     if (window.location.pathname === '/gallery') return 'gallery';
     return PAGE.LANDING;
   })
+  const [workspaceView, setWorkspaceView] = useState('dashboard')
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const userMenuRef = useRef(null)
@@ -150,6 +152,7 @@ export default function App() {
         const docId = d._id ? d._id.toString() : null;
         setDashboardData(d)
         setActiveId(docId)
+        setWorkspaceView('dashboard')
         if (isBatch) {
           const addedHistory = uploadedDocuments.filter(document => document._id).map(document => ({
             _id: document._id,
@@ -207,6 +210,7 @@ export default function App() {
   const handleSelectHistory = async (doc) => {
     const docId = doc._id ? doc._id.toString() : null;
     setActiveId(docId)
+    setWorkspaceView('dashboard')
     console.log('[history] activeId set to:', docId);
     setLoadingMode('history')
     setIsLoading(true)
@@ -261,6 +265,7 @@ export default function App() {
 
   const handleReset = () => {
     setDashboardData(null)
+    setWorkspaceView('dashboard')
     setError(null)
     setActiveId(null)
   }
@@ -268,6 +273,7 @@ export default function App() {
   const handleLogout = () => {
     logout()
     setDashboardData(null)
+    setWorkspaceView('dashboard')
     setHistory([])
     setActiveId(null)
     navigate(PAGE.LANDING)
@@ -355,7 +361,11 @@ export default function App() {
           </span>
           <span className="nav-crumb-sep">/</span>
           <span className="nav-crumb-label" title={dashboardData?.title || 'New analysis'}>
-            {dashboardData ? (dashboardData.title || dashboardData.fileName || 'Dashboard') : 'New analysis'}
+            {dashboardData
+              ? (workspaceView === 'chat'
+                  ? `${dashboardData.title || dashboardData.fileName || 'Dashboard'} · Chat`
+                  : (dashboardData.title || dashboardData.fileName || 'Dashboard'))
+              : 'New analysis'}
           </span>
         </div>
         <div className="navbar-right">
@@ -480,8 +490,16 @@ export default function App() {
                   )}
 
                   {isLoading ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '1.5rem 0', gap: '12px' }}>
-                      <ThinkingOrb state="solving" size={32} theme="auto" aria-label="Decrypting and analyzing file" />
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '1.5rem 0', gap: '16px' }}>
+                      <div className="thinking-orb-hero" style={{ width: 88, height: 88 }}>
+                        <ThinkingOrb
+                          state="solving"
+                          size={64}
+                          theme="auto"
+                          aria-label="Decrypting and analyzing file"
+                          style={{ transform: 'scale(1.25)' }}
+                        />
+                      </div>
                       <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Decrypting and analyzing file…</p>
                     </div>
                   ) : (
@@ -630,12 +648,22 @@ export default function App() {
           ) : (
             <>
               {error && <div className="error-banner" role="alert">{error}</div>}
-              <Dashboard
-                data={dashboardData}
-                documents={history}
-                onReset={handleReset}
-                onUpdateDocument={handleUpdateDocument}
-              />
+              {workspaceView === 'chat' ? (
+                <DocumentChat
+                  documents={history}
+                  activeDocumentId={dashboardData._id ? String(dashboardData._id) : ''}
+                  activeDocument={dashboardData}
+                  onSwitchToDashboard={() => setWorkspaceView('dashboard')}
+                />
+              ) : (
+                <Dashboard
+                  data={dashboardData}
+                  documents={history}
+                  onReset={handleReset}
+                  onUpdateDocument={handleUpdateDocument}
+                  onSwitchToChat={() => setWorkspaceView('chat')}
+                />
+              )}
             </>
           )}
         </div>

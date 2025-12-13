@@ -25,13 +25,14 @@ export function AuthBootLoader({ label = 'Verifying session' }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="auth-boot-bars" aria-hidden="true">
-          <span className="auth-bar auth-bar-1" />
-          <span className="auth-bar auth-bar-2" />
-          <span className="auth-bar auth-bar-3" />
-        </div>
-        <div className="auth-boot-track">
-          <div className="auth-boot-indicator" />
+        <div className="thinking-orb-hero" style={{ width: 96, height: 96 }}>
+          <ThinkingOrb
+            state="connecting"
+            size={64}
+            theme="auto"
+            aria-label={label}
+            style={{ transform: 'scale(1.35)' }}
+          />
         </div>
         <span className="auth-boot-label">{label}</span>
       </motion.div>
@@ -141,19 +142,19 @@ export default function Loader({ fileName = '' }) {
       >
         <div className="pipeline-meta-row">
           <span className="pipeline-status-pill">
-            <span className="pipeline-live-dot" />
             PROCESSING
           </span>
           <span className="pipeline-timer">{(elapsedMs / 1000).toFixed(1)}s</span>
         </div>
 
         {/* Active ThinkingOrb synced to pipeline stage */}
-        <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 14px' }}>
+        <div className="thinking-orb-hero" style={{ width: 104, height: 104, margin: '8px auto 16px' }}>
           <ThinkingOrb
             state={PIPELINE_STEPS[currentStep].orb}
             size={64}
             theme="auto"
             aria-label={PIPELINE_STEPS[currentStep].aria}
+            style={{ transform: 'scale(1.4)' }}
           />
         </div>
 
@@ -170,7 +171,11 @@ export default function Loader({ fileName = '' }) {
               key={step.label}
               className={`loader-step ${i < currentStep ? 'done' : i === currentStep ? 'active' : ''}`}
             >
-              <span className="step-dot" />
+              {i === currentStep ? (
+                <ThinkingOrb state={step.orb} size={20} theme="auto" aria-hidden="true" />
+              ) : (
+                <span className="step-dot" />
+              )}
               <span>{step.label}</span>
             </div>
           ))}
