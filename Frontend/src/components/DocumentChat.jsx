@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { Download, FileText, LayoutDashboard, MessageSquare, Network, Pencil, Plus, Search, Send, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, Download, FileText, MessageSquare, Network, Pencil, Plus, Search, Send, Sparkles, Trash2 } from 'lucide-react'
 import { ThinkingOrb } from 'thinking-orbs'
 import ChartCard from './ChartCard'
 import RelationshipGraph from './RelationshipGraph'
@@ -67,6 +67,11 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState(null)
   const [searching, setSearching] = useState(false)
+  const messagesEndRef = useRef(null)
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages, sending, steps])
 
   const refreshConversations = () => axios.get(`${API_BASE}/chat`, { params: { limit: 30 } })
     .then(response => setConversations(response.data.data || []))
@@ -143,15 +148,16 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
     }
   }
 
-  const sendMessage = async event => {
-    event.preventDefault()
-    const message = input.trim()
+  const sendMessage = async (event, overrideText = null) => {
+    event?.preventDefault()
+    const message = (overrideText !== null ? overrideText : input).trim()
     if (!message || sending) return
     if (!selectedIds.length) { setError('No active dashboard document is available for this conversation.'); return }
 
     setSending(true)
     setError('')
     setSteps([])
+    if (overrideText === null) setInput('')
     setMessages(current => [...current, { role: 'user', content: message }])
     try {
       const response = await fetch(`${API_BASE}/chat/stream`, {
@@ -173,13 +179,20 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
       if (failure || !result) throw new Error(failure || 'The answer stream ended unexpectedly.')
       setMessages(current => [...current, { role: 'assistant', ...result, content: result.answer }])
       setConversationId(String(result.conversationId))
-      setInput('')
       refreshConversations()
     } catch (requestError) {
       setError(requestError.message)
+      if (overrideText === null) setInput(message)
       setMessages(current => current.slice(0, -1))
     } finally {
       setSending(false)
+    }
+  }
+
+  const handleInputKeyDown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+      event.preventDefault()
+      sendMessage(event)
     }
   }
 
@@ -222,19 +235,24 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
   }
 
   return (
-    <section className="chat-card document-chat" aria-labelledby="document-chat-title">
+    <section className="document-chat" aria-labelledby="document-chat-title">
       <div className="document-chat-header">
-        <div>
-          <div className="section-label" id="document-chat-title">Chat with dashboard</div>
-          <p className="chat-subtitle">Grounded answers with passage citations, computed facts, and verification for this dashboard.</p>
-        </div>
-        <div className="document-chat-actions">
+        <div className="document-chat-title-row">
           {onSwitchToDashboard && (
-            <button type="button" className="btn btn-ghost" onClick={onSwitchToDashboard}>
-              <LayoutDashboard size={14} />
+            <button type="button" className="btn btn-ghost chat-back-btn" onClick={onSwitchToDashboard}>
+              <ArrowLeft size={14} />
               Switch to Dashboard
             </button>
           )}
+          <div className="chat-active-doc-bar" aria-label="Active dashboard document">
+            <FileText size={13} />
+            <strong className="chat-active-doc-name" id="document-chat-title">{documentTitle}</strong>
+            {documentFileName && documentFileName !== documentTitle && (
+              <span className="chat-active-doc-file">· {documentFileName}</span>
+            )}
+          </div>
+        </div>
+        <div className="document-chat-actions">
           <select className="input-field chat-conversation-select" value={conversationId} onChange={event => loadConversation(event.target.value)} aria-label="Saved conversations">
             <option value="">New conversation</option>
             {scopedConversations.map(conversation => <option key={conversation._id} value={conversation._id}>{conversation.title}</option>)}
@@ -250,19 +268,13 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
         </div>
       </div>
 
-      <div className="chat-active-doc-bar" aria-label="Active dashboard document">
-        <FileText size={14} />
-        <span className="chat-active-doc-label">Active dashboard:</span>
-        <strong className="chat-active-doc-name">{documentTitle}</strong>
-        {documentFileName && documentFileName !== documentTitle && (
-          <span className="chat-active-doc-file">({documentFileName})</span>
-        )}
-      </div>
-
-      <div className="chat-tools">
-        <button type="button" className={`btn btn-ghost${panel === 'graph' ? ' active' : ''}`} onClick={() => openPanel('graph')}><Network size={14} /> Data map</button>
-        <button type="button" className={`btn btn-ghost${panel === 'insights' ? ' active' : ''}`} onClick={() => openPanel('insights')}><Sparkles size={14} /> Insights</button>
-        <button type="button" className={`btn btn-ghost${panel === 'search' ? ' active' : ''}`} onClick={() => openPanel('search')}><Search size={14} /> Search all files</button>
+      <div className="chat-subbar">
+        <div className="chat-tools">
+          <button type="button" className={`btn btn-ghost${panel === 'graph' ? ' active' : ''}`} onClick={() => openPanel('graph')}><Network size={14} /> Data map</button>
+          <button type="button" className={`btn btn-ghost${panel === 'insights' ? ' active' : ''}`} onClick={() => openPanel('insights')}><Sparkles size={14} /> Insights</button>
+          <button type="button" className={`btn btn-ghost${panel === 'search' ? ' active' : ''}`} onClick={() => openPanel('search')}><Search size={14} /> Search all files</button>
+        </div>
+        <span className="chat-subtitle">Cited Q&amp;A &amp; chart generation</span>
       </div>
 
       {panel && (
@@ -320,70 +332,104 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
       )}
 
       <div className="chat-message-list" aria-live="polite">
-        {!messages.length && (
-          <div className="chat-empty-state"><MessageSquare size={18} /><span>Ask a question about this dashboard.</span></div>
-        )}
-        {messages.map((message, index) => (
-          <article className={`chat-message ${message.role}`} key={`${index}-${message.role}`}>
-            <div className="chat-message-role">{message.role === 'assistant' ? 'DocDash' : 'You'}</div>
-            <p>{message.content}</p>
-            {message.verification?.verdict && message.verification.verdict !== 'skipped' && (
-              <span className={`chat-verdict ${message.verification.verdict}`}>{VERDICT_LABELS[message.verification.verdict] || message.verification.verdict}</span>
-            )}
-            {message.citations?.length > 0 && (
-              <div className="chat-citations">
-                {message.citations.map(citation => (
-                  <span key={citation.id} className="chat-citation-chip" title={citation.snippet}>[{citation.id}] {citation.fileName} · {citation.locator}</span>
+        <div className="chat-thread-inner">
+          {!messages.length && !sending && (
+            <div className="chat-empty-state">
+              <div className="thinking-orb-hero" style={{ width: 80, height: 80, marginBottom: 4 }}>
+                <ThinkingOrb state="breathing" size={64} theme="auto" aria-hidden="true" style={{ transform: 'scale(1.15)' }} />
+              </div>
+              <h3 className="chat-empty-title">Ask anything about {documentTitle}</h3>
+              <p className="chat-empty-sub">Get cited answers, computed metrics, or generate new charts from this dashboard.</p>
+              <div className="chat-suggestions">
+                {[
+                  'Summarize the key metrics and takeaways',
+                  'Highlight any notable trends or anomalies',
+                  'Create a chart comparing the main values',
+                ].map(prompt => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="chat-suggestion-chip"
+                    onClick={() => sendMessage(null, prompt)}
+                    disabled={!activeDocumentId || sending}
+                  >
+                    <MessageSquare size={12} />
+                    {prompt}
+                  </button>
                 ))}
               </div>
-            )}
-            {!message.citations?.length && message.sources?.length > 0 && (
-              <div className="chat-citations">Sources: {message.sources.map(source => source.fileName).join(', ')}</div>
-            )}
-            {message.charts?.map((chart, chartIndex) => <ChartCard key={chart.id || chartIndex} chart={chart} index={chartIndex} />)}
-          </article>
-        ))}
-        {sending && (
-          <article className="chat-message assistant" aria-live="polite">
-            <div className="chat-message-role" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 6 }}>
-              <div className="thinking-orb-hero" style={{ width: 84, height: 84, flexShrink: 0 }}>
-                <ThinkingOrb
-                  state={STEP_ORB_STATES[steps.find(s => s.status !== 'completed')?.step] || 'working'}
-                  size={64}
-                  theme="auto"
-                  aria-label="DocDash is thinking"
-                  style={{ transform: 'scale(1.25)' }}
-                />
-              </div>
-              <span>DocDash</span>
             </div>
-            {steps.length > 0 && (
-              <div className="chat-steps" aria-label="Agent progress" style={{ marginTop: 8 }}>
-                {steps.map(step => (
-                  <span key={step.step} className={`chat-step ${step.status}`}>{STEP_LABELS[step.step] || step.step}{step.detail && step.status === 'completed' ? ` · ${step.detail}` : ''}</span>
-                ))}
+          )}
+          {messages.map((message, index) => (
+            <article className={`chat-message ${message.role}`} key={`${index}-${message.role}`}>
+              <div className="chat-message-role">{message.role === 'assistant' ? 'DocDash' : 'You'}</div>
+              <p>{message.content}</p>
+              {message.verification?.verdict && message.verification.verdict !== 'skipped' && (
+                <span className={`chat-verdict ${message.verification.verdict}`}>{VERDICT_LABELS[message.verification.verdict] || message.verification.verdict}</span>
+              )}
+              {message.citations?.length > 0 && (
+                <div className="chat-citations">
+                  {message.citations.map(citation => (
+                    <span key={citation.id} className="chat-citation-chip" title={citation.snippet}>[{citation.id}] {citation.fileName} · {citation.locator}</span>
+                  ))}
+                </div>
+              )}
+              {!message.citations?.length && message.sources?.length > 0 && (
+                <div className="chat-citations">Sources: {message.sources.map(source => source.fileName).join(', ')}</div>
+              )}
+              {message.charts?.map((chart, chartIndex) => <ChartCard key={chart.id || chartIndex} chart={chart} index={chartIndex} />)}
+            </article>
+          ))}
+          {sending && (
+            <article className="chat-message assistant" aria-live="polite">
+              <div className="chat-message-role" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 6 }}>
+                <div className="thinking-orb-hero" style={{ width: 84, height: 84, flexShrink: 0 }}>
+                  <ThinkingOrb
+                    state={STEP_ORB_STATES[steps.find(s => s.status !== 'completed')?.step] || 'working'}
+                    size={64}
+                    theme="auto"
+                    aria-label="DocDash is thinking"
+                    style={{ transform: 'scale(1.25)' }}
+                  />
+                </div>
+                <span>DocDash</span>
               </div>
-            )}
-          </article>
-        )}
+              {steps.length > 0 && (
+                <div className="chat-steps" aria-label="Agent progress" style={{ marginTop: 8 }}>
+                  {steps.map(step => (
+                    <span key={step.step} className={`chat-step ${step.status}`}>{STEP_LABELS[step.step] || step.step}{step.detail && step.status === 'completed' ? ` · ${step.detail}` : ''}</span>
+                  ))}
+                </div>
+              )}
+            </article>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {error && <div className="error-banner chat-error" role="alert">{error}</div>}
-      <form className="chat-composer" onSubmit={sendMessage}>
-        <textarea
-          className="input-field chat-input"
-          value={input}
-          onChange={event => setInput(event.target.value)}
-          placeholder="Ask a question or request a chart from this dashboard…"
-          maxLength={4000}
-          rows={2}
-          aria-label="Message about this dashboard"
-          disabled={sending || !activeDocumentId}
-        />
-        <button className="btn btn-primary chat-send-button" type="submit" disabled={sending || !input.trim() || !activeDocumentId}>
-          {sending ? <ThinkingOrb state="working" size={20} theme="auto" aria-label="Working" /> : <Send size={15} />}
-          {sending ? 'Working…' : 'Send'}
-        </button>
+      <form className="chat-composer-wrap" onSubmit={sendMessage}>
+        <div className="chat-composer-box">
+          <textarea
+            className="chat-textarea"
+            value={input}
+            onChange={event => setInput(event.target.value)}
+            onKeyDown={handleInputKeyDown}
+            placeholder="Ask a question or request a chart from this dashboard…"
+            maxLength={4000}
+            rows={2}
+            autoFocus
+            aria-label="Message about this dashboard"
+            disabled={sending || !activeDocumentId}
+          />
+          <div className="chat-composer-footer">
+            <span className="chat-composer-hint">Press Enter to send · Shift+Enter for new line</span>
+            <button className="btn btn-primary chat-send-button" type="submit" disabled={sending || !input.trim() || !activeDocumentId}>
+              {sending ? <ThinkingOrb state="working" size={20} theme="auto" aria-label="Working" /> : <Send size={14} />}
+              {sending ? 'Working…' : 'Send'}
+            </button>
+          </div>
+        </div>
       </form>
     </section>
   )
