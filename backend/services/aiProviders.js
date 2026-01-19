@@ -1,9 +1,16 @@
 const OPENROUTER_FREE_MODELS = [
-    'meta-llama/llama-3.3-70b-instruct:free',
-    'google/gemini-2.0-flash-exp:free',
-    'qwen/qwen-2.5-72b-instruct:free',
-    'openrouter/free',
-    'meta-llama/llama-3.1-8b-instruct:free'
+    'meta/muse-ember-1.1:free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'nvidia/nemotron-3-ultra-550b-a55b:free',
+    'google/gemma-4-31b-it:free',
+    'google/gemma-4-26b-a4b-it:free',
+    'openrouter/free'
+];
+
+const GROQ_FALLBACK_MODELS = [
+    'qwen/qwen3.8-27b',
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b'
 ];
 
 const PROVIDERS = {
@@ -13,23 +20,86 @@ const PROVIDERS = {
         model: 'OPENROUTER_MODEL',
         defaultModel: OPENROUTER_FREE_MODELS[0]
     },
-    openai: {
-        url: 'https://api.openai.com/v1/chat/completions',
-        key: 'OPENAI_API_KEY',
-        model: 'OPENAI_MODEL',
-        defaultModel: 'gpt-4o-mini'
-    },
     groq: {
         url: 'https://api.groq.com/openai/v1/chat/completions',
         key: 'GROQ_API_KEY',
         model: 'GROQ_MODEL',
-        defaultModel: 'llama-3.3-70b-versatile'
+        defaultModel: GROQ_FALLBACK_MODELS[0]
     },
     gemini: {
         url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
         key: 'GEMINI_API_KEY',
         model: 'GEMINI_MODEL',
         defaultModel: 'gemini-2.5-flash'
+    },
+    openai: {
+        url: 'https://api.openai.com/v1/chat/completions',
+        key: 'OPENAI_API_KEY',
+        model: 'OPENAI_MODEL',
+        defaultModel: 'gpt-4o-mini'
+    }
+};
+
+// In-memory circuit breaker + dynamic model discovery cache
+const MODEL_COOLDOWN_MS = 10 * 60 * 1000;
+const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000;
+const modelCooldowns = new Map();
+let discoveredOpenRouterCache = { fetchedAt: 0, models: [] };
+
+const isModelCoolingDown = modelName => {
+    const until = modelCooldowns.get(modelName);
+    if (!until) return false;
+    if (Date.now() >= until) {
+        modelCooldowns.delete(modelName);
+        return false;
+    }
+    return true;
+};
+
+const markModelCooldown = (modelName, status) => {
+    // Cool down deprecated (404) or rate-limited (429) models so subsequent calls skip them fast.
+    if (status === 404 || status === 429 || status === 402 || status >= 500) {
+        modelCooldowns.set(modelName, Date.now() + MODEL_COOLDOWN_MS);
+    }
+};
+
+const discoverOpenRouterFreeModels = async (env = process.env) => {
+    if (env.AI_DYNAMIC_MODELS === 'off' || env.NODE_ENV === 'test') return [];
+    if (Date.now() - discoveredOpenRouterCache.fetchedAt < DISCOVERY_TTL_MS && discoveredOpenRouterCache.models.length) {
+        return discoveredOpenRouterCache.models;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+        const res = await fetch('https://openrouter.ai/api/v1/models', { signal: controller.signal });
+        if (!res.ok) return discoveredOpenRouterCache.models;
+        const payload = await res.json();
+        const live = (Array.isArray(payload?.data) ? payload.data : [])
+            .filter(m =>
+                m?.id &&
+                (m.id.endsWith(':free') || m.id === 'openrouter/free') &&
+                !m.id.includes('lyria') &&
+                !m.id.includes('toolcall') &&
+                (m.supported_parameters || []).includes('response_format')
+            )
+            .sort((a, b) => {
+                const aStruct = (a.supported_parameters || []).includes('structured_outputs') ? 1 : 0;
+                const bStruct = (b.supported_parameters || []).includes('structured_outputs') ? 1 : 0;
+                if (bStruct !== aStruct) return bStruct - aStruct;
+                return (b.context_length || 0) - (a.context_length || 0);
+            })
+            .map(m => m.id)
+            .slice(0, 8);
+
+        if (live.length) {
+            discoveredOpenRouterCache = { fetchedAt: Date.now(), models: live };
+        }
+        return live;
+    } catch {
+        return discoveredOpenRouterCache.models;
+    } finally {
+        clearTimeout(timer);
     }
 };
 
@@ -53,7 +123,15 @@ const resolveProvider = (name, env = process.env) => {
     const definition = PROVIDERS[providerName];
     if (!definition || !env[definition.key]) return null;
 
-    const models = providerName === 'openrouter' ? getOpenRouterModels(env) : undefined;
+    let models;
+    if (providerName === 'openrouter') {
+        models = getOpenRouterModels(env);
+    } else if (providerName === 'groq') {
+        models = env[definition.model]
+            ? [...new Set([env[definition.model].trim(), ...GROQ_FALLBACK_MODELS])]
+            : GROQ_FALLBACK_MODELS;
+    }
+
     return {
         name: providerName,
         url: definition.url,
@@ -81,6 +159,8 @@ const requestSingleModel = async (provider, modelName, messages, options = {}) =
     const timeoutMs = clampInteger(options.timeoutMs ?? process.env.AI_REQUEST_TIMEOUT_MS, 45000, 1000, 120000);
     const retries = clampInteger(options.retries ?? process.env.AI_RETRIES, 1, 0, 2);
     const retryDelayMs = options.retryDelayMs ?? 250;
+    // Reasoning models consume output tokens on chain-of-thought before emitting JSON content.
+    const maxTokens = Math.max(options.maxTokens || 4096, 1024);
     let lastError;
 
     for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -102,7 +182,7 @@ const requestSingleModel = async (provider, modelName, messages, options = {}) =
                 signal: controller.signal,
                 body: JSON.stringify({
                     model: modelName,
-                    max_tokens: options.maxTokens || 4096,
+                    max_tokens: maxTokens,
                     temperature: options.temperature ?? 0.2,
                     messages,
                     response_format: options.jsonMode === false ? undefined : { type: 'json_object' }
@@ -142,10 +222,24 @@ const requestSingleModel = async (provider, modelName, messages, options = {}) =
     throw lastError;
 };
 
+const getCandidateModels = async (provider, options = {}) => {
+    if (options.fetchImpl) return [provider.model];
+    const baseModels = Array.isArray(provider.models) && provider.models.length ? provider.models : [provider.model];
+    let merged = baseModels;
+
+    if (provider.name === 'openrouter' && !(options.env || process.env).AI_FALLBACK_MODELS) {
+        const discovered = await discoverOpenRouterFreeModels(options.env || process.env);
+        if (discovered.length) {
+            merged = [...new Set([...baseModels, ...discovered])];
+        }
+    }
+
+    const healthy = merged.filter(m => !isModelCoolingDown(`${provider.name}:${m}`));
+    return healthy.length ? healthy : merged;
+};
+
 const requestProvider = async (provider, messages, options = {}) => {
-    const models = Array.isArray(provider.models) && provider.models.length && !options.fetchImpl
-        ? provider.models
-        : [provider.model];
+    const models = await getCandidateModels(provider, options);
 
     let lastError;
     for (const modelName of models) {
@@ -153,6 +247,7 @@ const requestProvider = async (provider, messages, options = {}) => {
             return await requestSingleModel(provider, modelName, messages, options);
         } catch (error) {
             lastError = error;
+            markModelCooldown(`${provider.name}:${modelName}`, error.status);
             if (models.length > 1) {
                 console.warn(`[AI] ${provider.name} model ${modelName} failed: ${error.message}`);
             }
@@ -171,9 +266,7 @@ const generateWithFallback = async (messages, options = {}) => {
     const errors = [];
     for (const provider of chain) {
         try {
-            const models = Array.isArray(provider.models) && provider.models.length && !options.fetchImpl
-                ? provider.models
-                : [provider.model];
+            const models = await getCandidateModels(provider, options);
             let providerLastErr;
             for (const modelName of models) {
                 try {
@@ -182,6 +275,7 @@ const generateWithFallback = async (messages, options = {}) => {
                     return result;
                 } catch (err) {
                     providerLastErr = err;
+                    markModelCooldown(`${provider.name}:${modelName}`, err.status);
                     if (models.length > 1) {
                         console.warn(`[AI] ${provider.name} model ${modelName} failed: ${err.message}`);
                     }
@@ -298,8 +392,10 @@ const embedTexts = async (texts, options = {}) => {
 };
 
 module.exports = {
+    GROQ_FALLBACK_MODELS,
     OPENROUTER_FREE_MODELS,
     buildProviderChain,
+    discoverOpenRouterFreeModels,
     embedTexts,
     embeddingsEnabled,
     generateWithFallback,
