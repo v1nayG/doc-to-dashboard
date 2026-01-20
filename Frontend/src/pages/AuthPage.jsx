@@ -76,18 +76,7 @@ const AuthPage = ({ onSuccess, onBack }) => {
 
       {/* ── LEFT: Hero ── */}
       <div className="auth-left">
-        <video
-          className="auth-left-video"
-          autoPlay
-          muted
-          loop
-          playsInline
-        >
-          <source
-            src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260506_081238_406ed0e3-5d83-436e-a512-0bbff7ec5b95.mp4"
-            type="video/mp4"
-          />
-        </video>
+        <div className="auth-left-aurora" aria-hidden="true" />
         <div className="auth-left-overlay" />
 
         <motion.div
