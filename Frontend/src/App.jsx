@@ -32,7 +32,7 @@ const PAGE = {
 }
 
 export default function App() {
-  const { user, loading: authLoading, logout } = useContext(AuthContext)
+  const { user, loading: authLoading, error: authError, logout } = useContext(AuthContext)
   const [dashboardData, setDashboardData] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -92,12 +92,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  // Once auth resolves: if user is logged in, go straight to app
+  // Once auth resolves: if user is logged in, go straight to app; if OAuth returned an error, open AuthPage to show it
   useEffect(() => {
     if (!authLoading && user && page !== 'gallery' && page !== PAGE.PROFILE) {
       navigate(PAGE.APP)
+    } else if (!authLoading && !user && authError && page === PAGE.LANDING) {
+      navigate(PAGE.AUTH)
     }
-  }, [authLoading, user])
+  }, [authLoading, user, authError])
 
   useEffect(() => {
     if (user) fetchHistory()

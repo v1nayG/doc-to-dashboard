@@ -94,27 +94,31 @@ app.get('/', (req, res) => {
 });
 
 // ─── MONGODB + SERVER START ────────────────────────────────────────────────────
+const connectMongoWithRetry = async (attempt = 1) => {
+    if (!process.env.MONGODB_URI || process.env.MONGODB_URI.includes('<username>')) {
+        console.log('⚠️  No MongoDB URI — running without database (history disabled)');
+        return;
+    }
+
+    try {
+        await mongoose.connect(process.env.MONGODB_URI, {
+            serverSelectionTimeoutMS: 10000,
+            connectTimeoutMS: 10000,
+        });
+        console.log('✅ MongoDB connected');
+    } catch (err) {
+        console.warn(`⚠️  MongoDB connection failed (attempt ${attempt}) — retrying in 15s:`, err.message);
+        setTimeout(() => connectMongoWithRetry(attempt + 1), 15000).unref();
+    }
+};
+
 const startServer = async () => {
     app.listen(PORT, () => {
         console.log(`🚀 Server running on http://localhost:${PORT}`);
         console.log(`🔒 CORS allowed origins: ${allowedOrigins.join(', ')}`);
     });
     startKeepAlive();
-
-    if (process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('<username>')) {
-        try {
-            await mongoose.connect(process.env.MONGODB_URI, {
-                serverSelectionTimeoutMS: 5000,
-                connectTimeoutMS: 5000,
-            });
-            console.log('✅ MongoDB connected');
-        } catch (err) {
-            console.warn('⚠️  MongoDB connection failed — running without database (history & auth disabled)');
-            console.warn('   Reason:', err.message);
-        }
-    } else {
-        console.log('⚠️  No MongoDB URI — running without database (history disabled)');
-    }
+    await connectMongoWithRetry();
 };
 
 startServer();
