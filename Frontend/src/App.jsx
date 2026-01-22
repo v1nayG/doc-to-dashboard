@@ -79,8 +79,8 @@ export default function App() {
 
   // Handle browser back/forward buttons
   useEffect(() => {
-    // Seed the initial history state so back works from any page
-    window.history.replaceState({ page: PAGE.LANDING }, '', window.location.pathname)
+    // Seed the initial history state while preserving query params (e.g. ?oauth_code=)
+    window.history.replaceState({ page: PAGE.LANDING }, '', window.location.pathname + window.location.search)
 
     const onPop = (e) => {
       const target = e.state?.page || PAGE.LANDING

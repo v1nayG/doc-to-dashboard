@@ -22,7 +22,8 @@ if (process.env.NODE_ENV !== 'production') {
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY_HOPS, 10) || 0);
+const defaultTrustProxy = process.env.NODE_ENV === 'production' ? 1 : 0;
+app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY_HOPS, 10) || defaultTrustProxy);
 app.disable('x-powered-by');
 app.use(requestContext);
 
@@ -61,6 +62,11 @@ app.use(cors({
     exposedHeaders: ['X-Request-Id'],
 }));
 
+// Health checks (exempt from general rate limiter so Render health probes never receive 429)
+app.get('/', (req, res) => {
+    res.json({ status: 'Doc-to-Dashboard API is running 🚀' });
+});
+
 app.get('/health', (req, res) => {
     res.json({ status: 'ok' });
 });
@@ -87,11 +93,6 @@ app.use('/api/upload',  uploadLimiter, require('./routes/upload'));
 app.use('/api/history',                require('./routes/history'));
 app.use('/api/chat',                   require('./routes/chat'));
 app.use('/api/insights',               require('./routes/insights'));
-
-// Health check
-app.get('/', (req, res) => {
-    res.json({ status: 'Doc-to-Dashboard API is running 🚀' });
-});
 
 // ─── MONGODB + SERVER START ────────────────────────────────────────────────────
 const connectMongoWithRetry = async (attempt = 1) => {
