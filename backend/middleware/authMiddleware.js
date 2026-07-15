@@ -13,7 +13,12 @@ const protect = async (req, res, next) => {
             token = req.headers.authorization.split(' ')[1];
 
             // Verify token
-            const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key');
+            const secret = process.env.JWT_SECRET;
+            if (!secret) {
+                console.error('FATAL: JWT_SECRET environment variable is missing');
+                return res.status(500).json({ error: 'Server authentication configuration error' });
+            }
+            const decoded = jwt.verify(token, secret);
 
             // Get user from the token
             req.user = await User.findById(decoded.id).select('-password');

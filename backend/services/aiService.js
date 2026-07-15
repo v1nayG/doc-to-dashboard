@@ -11,14 +11,20 @@ const { buildRagContext } = require('./ragService');
 const { mergeDashboards } = require('./chunkMerger');
 
 // ─── FALLBACK MODEL CHAIN ──────────────────────────────────────────────────
-// Ordered by quality. If model N fails (rate limit / 503 / timeout), model N+1 is tried.
-const MODEL_CHAIN = [
-  'nvidia/nemotron-3-ultra-550b-a55b:free',   // Primary — best quality
-  'google/gemma-3-27b-it:free',               // Fallback 1
-  'mistralai/mistral-7b-instruct:free',        // Fallback 2
-  'meta-llama/llama-3.1-8b-instruct:free',    // Fallback 3
-  'qwen/qwen-2.5-7b-instruct:free',           // Emergency fallback
+// Modern active free models ordered by speed, context, and structured JSON reliability.
+// openrouter/free is our auto-healing router that dynamically queries active free models.
+const DEFAULT_MODEL_CHAIN = [
+  'meta-llama/llama-3.3-70b-instruct:free',   // High intelligence, robust JSON & 128k context
+  'google/gemini-2.0-flash-exp:free',         // Fast, 1M context, excellent structured outputs
+  'qwen/qwen-2.5-72b-instruct:free',          // Top-tier math, table & numerical extraction
+  'openrouter/free',                          // OpenRouter auto-router: matches any active free model
+  'meta-llama/llama-3.1-8b-instruct:free',    // Lightweight fallback
 ];
+
+// Allow optional .env override: AI_FALLBACK_MODELS="model1,model2"
+const MODEL_CHAIN = process.env.AI_FALLBACK_MODELS
+  ? process.env.AI_FALLBACK_MODELS.split(',').map(m => m.trim())
+  : DEFAULT_MODEL_CHAIN;
 
 // Thresholds
 const PARALLEL_THRESHOLD = 8000;   // chars — docs above this get parallel processing
@@ -166,15 +172,45 @@ const callWithFallback = async (userContent, label = '') => {
 
       console.warn(`${prefix} [AI] ✗ Model ${i + 1} (${shortModel}) failed: ${err.message.substring(0, 120)}`);
 
-      if (!isRetryable) {
-        // Non-retryable error (e.g., bad API key, JSON parse) — fail fast
-        console.error(`${prefix} [AI] Non-retryable error — stopping fallback chain`);
+      // If it's a model not found / 404 / 400 error from OpenRouter for a specific deprecated model, treat it as retryable so we move to next
+      const isDeprecated = err.message.includes('404') || err.message.includes('not found') || err.message.includes('unsupported');
+
+      if (!isRetryable && !isDeprecated) {
+        // Fatal non-retryable error (e.g. invalid API key) — fail fast
+        console.error(`${prefix} [AI] Fatal non-retryable error — stopping fallback chain`);
         break;
       }
 
       if (i < MODEL_CHAIN.length - 1) {
         console.log(`${prefix} [AI] Falling back to model ${i + 2}...`);
       }
+    }
+  }
+
+  // If OpenRouter models all failed or were rate-limited, try Groq as a guaranteed free fallback
+  if (process.env.GROQ_API_KEY) {
+    try {
+      console.log(`${prefix} [AI] Trying emergency fallback provider: Groq (llama-3.3-70b-versatile)...`);
+      const Groq = require('groq-sdk');
+      const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+      const completion = await groq.chat.completions.create({
+        messages: [
+          { role: 'system', content: DASHBOARD_PROMPT },
+          { role: 'user', content: userContent }
+        ],
+        model: 'llama-3.3-70b-versatile',
+        temperature: 0.1,
+        response_format: { type: 'json_object' }
+      });
+
+      let raw = completion?.choices?.[0]?.message?.content?.trim();
+      if (raw) {
+        raw = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+        console.log(`${prefix} [AI] ✓ Success with Groq fallback!`);
+        return JSON.parse(raw);
+      }
+    } catch (groqErr) {
+      console.warn(`${prefix} [AI] ✗ Groq fallback error:`, groqErr.message);
     }
   }
 

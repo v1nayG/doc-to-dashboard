@@ -1,17 +1,41 @@
 const express = require('express');
 const cors = require('cors');
+let helmet;
+try {
+    helmet = require('helmet');
+} catch (e) {
+    // helmet will be loaded once installed
+}
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const path = require('path');
 const dns = require('dns');
 
-// Force Node.js to use Google DNS to bypass ISP blocking of MongoDB SRV records
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
 dotenv.config();
+
+// In local dev, force Node.js to use Google DNS if ISP blocks MongoDB SRV records
+if (process.env.NODE_ENV !== 'production') {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+}
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// ─── SECURITY HEADERS ──────────────────────────────────────────────────────────
+if (helmet) {
+    app.use(helmet({
+        crossOriginResourcePolicy: { policy: "cross-origin" }
+    }));
+} else {
+    // Built-in standard security headers fallback if helmet package is pending installation
+    app.use((req, res, next) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'DENY');
+        res.setHeader('X-XSS-Protection', '1; mode=block');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        next();
+    });
+}
 
 // ─── CORS ──────────────────────────────────────────────────────────────────────
 // Only allow requests from the configured frontend origin
@@ -36,8 +60,8 @@ const { authLimiter, uploadLimiter, generalLimiter } = require('./middleware/rat
 app.use(generalLimiter);
 
 // ─── BODY PARSING ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // ─── ROUTES ────────────────────────────────────────────────────────────────────
 app.use('/api/auth',    authLimiter,   require('./routes/auth'));

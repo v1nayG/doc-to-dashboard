@@ -3,7 +3,11 @@ const User = require('../models/User');
 
 // Generate JWT
 const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret_key', {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('FATAL: JWT_SECRET environment variable is not defined');
+    }
+    return jwt.sign({ id }, secret, {
         expiresIn: '30d',
     });
 };
