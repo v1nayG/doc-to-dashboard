@@ -1,5 +1,6 @@
 const Document = require('../models/Document');
 const mongoose = require('mongoose');
+const { deleteDocumentChunks } = require('../services/vectorStore');
 
 const isConnected = () => mongoose.connection.readyState === 1;
 
@@ -38,6 +39,7 @@ const deleteDocument = async (req, res) => {
     try {
         const doc = await Document.findOneAndDelete({ _id: req.params.id, user: req.user._id });
         if (!doc) return res.status(404).json({ error: 'Document not found or unauthorized' });
+        await deleteDocumentChunks({ userId: req.user._id, documentId: req.params.id });
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });

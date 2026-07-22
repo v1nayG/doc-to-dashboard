@@ -10,6 +10,8 @@ const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const path = require('path');
 const dns = require('dns');
+const { startKeepAlive } = require('./services/keepAliveService');
+const { requestContext } = require('./middleware/requestContext');
 
 dotenv.config();
 
@@ -20,6 +22,9 @@ if (process.env.NODE_ENV !== 'production') {
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+app.set('trust proxy', Number.parseInt(process.env.TRUST_PROXY_HOPS, 10) || 0);
+app.disable('x-powered-by');
+app.use(requestContext);
 
 // ─── SECURITY HEADERS ──────────────────────────────────────────────────────────
 if (helmet) {
@@ -51,9 +56,22 @@ app.use(cors({
         callback(new Error(`CORS: origin '${origin}' is not allowed`));
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    exposedHeaders: ['X-Request-Id'],
 }));
+
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok' });
+});
+
+app.get('/ready', (req, res) => {
+    const databaseConnected = mongoose.connection.readyState === 1;
+    res.status(databaseConnected ? 200 : 503).json({
+        status: databaseConnected ? 'ready' : 'not_ready',
+        database: databaseConnected ? 'connected' : 'disconnected'
+    });
+});
 
 const { authLimiter, uploadLimiter, generalLimiter } = require('./middleware/rateLimiter');
 
@@ -67,6 +85,8 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use('/api/auth',    authLimiter,   require('./routes/auth'));
 app.use('/api/upload',  uploadLimiter, require('./routes/upload'));
 app.use('/api/history',                require('./routes/history'));
+app.use('/api/chat',                   require('./routes/chat'));
+app.use('/api/insights',               require('./routes/insights'));
 
 // Health check
 app.get('/', (req, res) => {
@@ -79,6 +99,7 @@ const startServer = async () => {
         console.log(`🚀 Server running on http://localhost:${PORT}`);
         console.log(`🔒 CORS allowed origins: ${allowedOrigins.join(', ')}`);
     });
+    startKeepAlive();
 
     if (process.env.MONGODB_URI && !process.env.MONGODB_URI.includes('<username>')) {
         try {
