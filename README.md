@@ -1,122 +1,155 @@
 # DocDash AI
 
-> **An AI-powered analytics workspace that turns business documents into interactive dashboards, persistent vector-indexed knowledge bases, relationship graphs, and grounded multi-document conversations.**
+> Turn unstructured business documents into unified interactive dashboards, vector-indexed knowledge bases, and citation-grounded AI conversations.
 
-[![Node.js](https://img.shields.io/badge/Node.js-Express%205-green)](https://nodejs.org)
-[![React](https://img.shields.io/badge/React-19%20%2B%20Vite-blue)](https://vitejs.dev)
-[![Vector DB](https://img.shields.io/badge/Vector%20DB-Vectra%20%7C%20Qdrant%20%7C%20Atlas-purple)](https://github.com/Stevenic/vectra)
-[![AI Providers](https://img.shields.io/badge/AI-Multi--Provider%20Fallback-orange)](https://openrouter.ai/)
-[![MongoDB](https://img.shields.io/badge/DB-MongoDB%20%2B%20Mongoose-green)](https://mongodb.com)
+[![Node.js](https://img.shields.io/badge/Node.js-Express%205-0f172a?style=flat-square)](https://nodejs.org)
+[![React](https://img.shields.io/badge/React-19%20%2B%20Vite-0f172a?style=flat-square)](https://vitejs.dev)
+[![Vector DB](https://img.shields.io/badge/Vector%20DB-Vectra%20%7C%20Qdrant%20%7C%20Atlas-0f172a?style=flat-square)](https://github.com/Stevenic/vectra)
+[![AI Providers](https://img.shields.io/badge/AI-Multi--Provider%20Router-0f172a?style=flat-square)](https://openrouter.ai/)
+[![MongoDB](https://img.shields.io/badge/DB-MongoDB%20%2B%20Mongoose-0f172a?style=flat-square)](https://mongodb.com)
 
-🔗 **Live Demo:** [doc-to-dashboard.vercel.app](https://doc-to-dashboard.vercel.app)
-
----
-
-## 🎯 The Problem Solved
-
-Businesses spend hours manually parsing PDFs, invoices, bank statements, and spreadsheets to build reports and answer ad-hoc questions. **DocDash AI** automates the entire pipeline: upload up to five documents at once, extract dashboards in parallel with multi-provider AI failover, persist semantic vectors for cross-document RAG chat, compute deterministic math/anomalies, and export executive reports.
-
-## ✨ Core Features
-
-- **📄 Multi-Document Ingestion** — Upload up to 5 PDF, Excel (`.xlsx`/`.xls`), CSV, TXT, or JSON files per batch (20 MB per file), including password-protected PDF decryption and synchronous, batch, or async queued processing.
-- **🤖 Multi-Model & Multi-Provider Fallback** — Cascades across active OpenRouter free models (including `openrouter/free` auto-routing) and falls back across Groq, Google Gemini, and OpenAI providers with per-request timeouts and retries.
-- **⚡ Parallel Section Extraction & Merging** — Documents over 8,000 characters split into concurrent sections, filter dense data via TF-IDF RAG (`ragService.js`), and merge KPIs, charts, and tables via `chunkMerger.js`.
-- **🧠 Persistent Hybrid Vector DB (`vectorStore.js`)** — Locator-aware chunks (preserving PDF `page` and Excel `sheet` markers) and auto-detected embeddings are persisted in a local **Vectra** disk index (`backend/.vectordb`) backed by a dedicated **MongoDB `VectorChunk`** collection (with automatic cold-start hydration), plus optional **Qdrant** or **MongoDB Atlas `$vectorSearch`** support.
-- **💬 Grounded Multi-Document Chat (SSE)** — Ask follow-up questions across up to 5 saved documents using a 4-stage **Agentic Pipeline** (`plan` → `retrieve ‖ analyze` → `synthesize` → `verify`) with live step streaming, `[C#]` / `[A#]` citations, and inline generated charts.
-- **📈 Deterministic Stats & Comparison Engine** — Pure-JS math engine computes column summaries, linear trends, Iglewicz–Hoaglin robust z-score anomalies, Pearson correlations, and cross-document KPI deltas before the LLM writes explanations.
-- **🕸️ Cross-Document Knowledge Graph** — Extracts entities and relationships (cached 7 days per document in MongoDB) and renders an interactive force-directed Data Map highlighting shared entities across files.
-- **📊 Dashboards & Chart Gallery** — Interactive Recharts dashboards (Bar, Line, Pie, Area, KPI cards) plus an Apache ECharts gallery (`/gallery`) showcasing 26+ advanced charts and connected decomposition trees.
-- **📝 Tabbed Data Editor & Full Exports** — Edit extracted KPIs, chart data, tables, or raw JSON in-place and export reports as **PDF**, **PNG** (`dom-to-image-more` + `jsPDF`), **CSV**, or **JSON**.
-- **🔐 Security & Metering** — Strict JWT auth (`protect`), Helmet HTTP security headers, `2mb` JSON body caps, tiered rate limiters, `X-Request-Id` structured logging, and per-user token usage tracking with optional daily budgets.
+**Production App:** [doc-to-dashboard.vercel.app](https://doc-to-dashboard.vercel.app)
 
 ---
 
-## 🛠️ System Architecture & Tech Stack
+## Overview
 
-### 🌐 System Architecture Diagram
+Operations, finance, and analytics teams lose hours extracting metrics across PDFs, Word documents, slide decks, scanned invoices, and spreadsheets. **DocDash AI** automates the end-to-end workflow: ingest up to five mixed-format files in a single batch, merge them into one unified dashboard powered by a custom 42-visual rendering engine, index locator-aware chunks into a persistent hybrid vector store, compute deterministic statistics, and query the workspace through a citation-grounded SSE agent.
+
+## Capabilities
+
+- **Unified Multi-Format Ingestion** — Upload up to 5 files per batch (**PDF**, **DOCX**, **PPTX**, **XLSX/XLS**, **CSV**, **TXT**, **JSON**, and **PNG/JPG/WEBP** via Tesseract OCR; 20 MB per file), including password-protected PDF decryption. Mixed-format batches automatically merge into one unified dashboard and shared RAG context.
+- **42 Custom SVG & HiDPI Canvas Visuals** — Zero third-party chart library dependencies. Custom-built SVG and automatic HiDPI HTML5 `<canvas>` renderers (with LTTB downsampling for `200+` points) featuring a Power BI-style Visualizations selector with hover tooltips, **Sort** (`↓`/`↑`), **0-base / Auto-fit** scale toggle, **8-point Zoom slice**, and clickable Pie/Donut legend filtering.
+- **Scoped Document Chat (SSE)** — Dedicated full-page chat workspace scoped to the active dashboard (with seamless **Switch to Chat** / **Switch to Dashboard** navigation, `Enter`-to-send, and `ThinkingOrb` state animations) backed by a 4-stage **Agentic Pipeline** (`plan` -> `retrieve & analyze` -> `synthesize` -> `verify`) returning `[C#]` / `[A#]` citations and inline charts.
+- **Multi-Provider AI Routing** — Cascades across active OpenRouter free models (including `openrouter/free` auto-routing) with automatic fallback across Groq, Google Gemini, and OpenAI, protected by per-request timeouts, circuit breakers, and retries.
+- **Parallel Section Extraction & Merging** — Documents exceeding 8,000 characters split into concurrent sections, filter high-signal passages via TF-IDF RAG (`ragService.js`), and merge KPIs, charts, and tables via `chunkMerger.js`.
+- **Persistent Hybrid Vector Store** — Locator-aware chunks (preserving PDF/PPTX `page` and Excel `sheet` markers) and auto-detected embeddings are stored in a local **Vectra** disk index (`backend/.vectordb`) backed by a **MongoDB `VectorChunk`** collection (with automatic cold-start hydration), plus optional **Qdrant** or **MongoDB Atlas `$vectorSearch`**.
+- **Deterministic Analytics Engine** — Pure-JS math layer computes column summaries, linear trends, Iglewicz–Hoaglin robust z-score anomalies, Pearson correlations, and cross-document KPI deltas before LLM synthesis.
+- **Knowledge Graph & In-Place Editor** — Extracts entities and relationships (cached 7 days per document in MongoDB) into an interactive force-directed Data Map, alongside a tabbed KPI/chart/table/JSON editor, inline sidebar delete confirmation, and **PDF**, **PNG**, **CSV**, and **JSON** exports.
+- **Enterprise Auth & Guardrails** — Google & GitHub OAuth 2.0 PKCE, strict JWT verification (`protect`), Helmet security headers, `2mb` JSON payload caps, tiered rate limiters, `X-Request-Id` structured logging, and per-user token usage tracking with configurable daily budgets.
+
+---
+
+## System Architecture
 
 ```mermaid
-flowchart TD
-    User(["User Browser"]) -->|HTTPS| FE["React 19 SPA (Vite + Recharts + ECharts)"]
-    FE -->|"REST + SSE (/api/*)"| Sec["Security Stack (Helmet + CORS + RequestContext + Rate Limiter)"]
+flowchart TB
+    subgraph Client ["Frontend SPA (Vercel)"]
+        User(["User Browser"]) --> FE["React 19 + Vite SPA"]
+        FE --> Vis["42 Custom SVG & Canvas Visuals"]
+        FE --> Orbs["ThinkingOrbs Loaders & Chat UI"]
+    end
 
-    Sec -->|"/api/auth"| AuthCtrl["Auth Controller (JWT + bcrypt)"]
-    Sec -->|"JWT protect -> /api/upload"| UploadCtrl["Upload Controller + In-Process Job Queue"]
-    Sec -->|"JWT protect -> /api/history"| HistoryCtrl["History Controller"]
-    Sec -->|"JWT protect -> /api/chat"| ChatCtrl["Chat Controller (SSE + History)"]
-    Sec -->|"JWT protect -> /api/insights"| InsightsCtrl["Insights Controller (Graph, Stats, Search, Usage)"]
+    subgraph Gateway ["Express 5 API Gateway"]
+        Sec["Helmet + CORS + RequestContext + Rate Limiter"]
+        AuthCtrl["Auth & OAuth PKCE (/api/auth)"]
+        UploadCtrl["Upload & Batch Merger (/api/upload)"]
+        HistoryCtrl["History CRUD (/api/history)"]
+        ChatCtrl["SSE Agent Chat (/api/chat)"]
+        InsightsCtrl["Graph, Stats & Search (/api/insights)"]
+        Sec --> AuthCtrl
+        Sec --> UploadCtrl
+        Sec --> HistoryCtrl
+        Sec --> ChatCtrl
+        Sec --> InsightsCtrl
+    end
 
-    UploadCtrl -->|"Extract text + page/sheet markers"| OCR["OCR & File Parsers (pdfjs-dist, xlsx, csvtojson)"]
-    OCR -->|"Small or Parallel Sections"| AISvc["AI Service (ragService + chunkMerger)"]
-    AISvc -->|"Cascade + Retries"| AIRouter["AI Provider Router (OpenRouter Pool -> Groq -> Gemini -> OpenAI)"]
+    subgraph Ingestion ["Multi-Format Extraction & AI"]
+        Parsers["Parsers & OCR (PDF, DOCX, PPTX, XLSX, CSV, Images)"]
+        AISvc["AI Service (ragService + chunkMerger)"]
+        AIRouter["AI Router (OpenRouter -> Groq -> Gemini -> OpenAI)"]
+        UploadCtrl --> Parsers
+        Parsers --> AISvc
+        AISvc --> AIRouter
+    end
 
-    OCR -->|"chunker.js"| Embed["Auto Embeddings (Gemini / OpenAI / OpenRouter)"]
-    Embed -->|"Upsert Chunks + Vectors"| VStore["Vector Store Router"]
-    VStore -->|"Default Disk ANN"| Vectra[("Vectra LocalIndex")]
-    VStore -->|"Dedicated Collection + Hydration"| VecCol[("MongoDB VectorChunk")]
-    VStore -->|"Optional Remote / Cloud"| Qdrant[("Qdrant or Atlas Vector Search")]
+    subgraph Storage ["RAG, Vector DB & Persistence"]
+        Chunker["Locator Chunker & Auto Embeddings"]
+        VStore["Vector Store Router"]
+        Vectra[("Vectra LocalIndex")]
+        VecCol[("MongoDB VectorChunk")]
+        Qdrant[("Qdrant or Atlas Vector Search")]
+        Mongo[("MongoDB (Users, Docs, Chats, Usage)")]
 
-    ChatCtrl -->|"plan -> retrieve & analyze -> synthesize -> verify"| Agents["Agent Orchestrator"]
-    Agents -->|"Hybrid BM25 + Cosine"| Retrieval["Hybrid Retrieval (retrieval.js)"]
-    Retrieval --> VStore
-    Retrieval --> VecCol
-    Agents -->|"Deterministic Stats & Anomalies"| Stats["Analysis Engine (analysisEngine.js)"]
-    Agents -->|"Structured Prompts"| AIRouter
+        Parsers --> Chunker
+        Chunker --> VStore
+        VStore --> Vectra
+        VStore --> VecCol
+        VStore --> Qdrant
+        AuthCtrl --> Mongo
+        UploadCtrl --> Mongo
+        HistoryCtrl --> Mongo
+        HistoryCtrl --> VStore
+        ChatCtrl --> Mongo
+        InsightsCtrl --> Mongo
+    end
 
-    InsightsCtrl -->|"Entity Extraction + Merge"| KG["Knowledge Graph Builder"]
-    KG --> AIRouter
-    InsightsCtrl --> Stats
-    InsightsCtrl --> Retrieval
+    subgraph Agents ["Agentic RAG & Analytics"]
+        Orchestrator["Agent Orchestrator (Plan -> Retrieve -> Synth -> Verify)"]
+        Retrieval["Hybrid BM25 + Cosine Retrieval"]
+        Stats["Deterministic Stats Engine"]
+        KG["Knowledge Graph Builder"]
 
-    AuthCtrl --> Mongo[("MongoDB (Users, Documents, Conversations, Usage)")]
-    UploadCtrl --> Mongo
-    HistoryCtrl --> Mongo
-    HistoryCtrl -->|"Purge Deleted Vectors"| VStore
-    ChatCtrl --> Mongo
-    InsightsCtrl --> Mongo
+        ChatCtrl --> Orchestrator
+        Orchestrator --> Retrieval
+        Orchestrator --> Stats
+        Orchestrator --> AIRouter
+        Retrieval --> VStore
+        Retrieval --> VecCol
+        InsightsCtrl --> KG
+        InsightsCtrl --> Stats
+        InsightsCtrl --> Retrieval
+        KG --> AIRouter
+    end
+
+    FE -->|"HTTPS REST + SSE"| Sec
 ```
 
-### 💻 Technology Stack
+### Technology Stack
 
-| Layer | Technology | Role |
-|-------|------------|------|
-| **Frontend SPA** | React 19, Vite, Framer Motion, Lucide React | Light/dark glassmorphic UI, route navigation (`/`, `/gallery`), and SVG workflows. |
-| **Data Visualization** | Recharts, Apache ECharts (`echarts-for-react`) | Dynamic dashboard charts plus interactive gallery with 26+ charts and decomposition trees. |
-| **Export Engines** | `dom-to-image-more`, `jsPDF` | Exports dashboards to PDF reports, PNG images, CSV tables, and JSON (plus MD/JSON chat exports). |
-| **Backend Gateway** | Node.js 18+, Express 5, `helmet`, `cors` | Security headers, strict `2mb` JSON body caps, `/health` & `/ready` probes, and `X-Request-Id` tracing. |
-| **Auth & Rate Limiting** | JWT (`jsonwebtoken`), `bcryptjs`, `express-rate-limit` | Strict JWT verification and tiered limits (Upload: 5/min, Chat/Graph: 20/min, Auth & General: 100/15m). |
-| **AI Provider Router** | Native `fetch` OpenAI-compatible router | OpenRouter multi-model pool (`llama-3.3-70b-instruct:free`, `gemini-2.0-flash-exp:free`, `qwen-2.5-72b-instruct:free`, `openrouter/free`, `llama-3.1-8b-instruct:free`) + Groq, Gemini, OpenAI failover. |
+| Layer | Technology | Responsibility |
+|-------|------------|----------------|
+| **Frontend SPA** | React 19, Vite, Framer Motion, Lucide, `react-icons`, `thinking-orbs` | Solid obsidian/light UI, Upload Studio, Power BI-style dashboard, and dedicated Chat page. |
+| **Visualization Engine** | Custom SVG + HiDPI HTML5 `<canvas>` | 42 Power BI & Zoho Analytics visuals with nice axis scaling, LTTB downsampling (`200+` pts), sort, and zoom slice. |
+| **Export Pipeline** | `dom-to-image-more`, `jsPDF` | Exports dashboards to PDF reports, PNG images, CSV tables, and JSON (plus MD/JSON chat exports). |
+| **API Gateway** | Node.js 18+, Express 5, `helmet`, `cors` | Security headers, strict `2mb` JSON body caps, `/health` & `/ready` probes, and `X-Request-Id` tracing. |
+| **Auth & Rate Limiting** | JWT (`jsonwebtoken`), OAuth 2.0 PKCE, `bcryptjs`, `express-rate-limit` | Google & GitHub OAuth 2.0 PKCE, JWT verification, and tiered route rate limiters. |
+| **AI Provider Router** | Native `fetch` OpenAI-compatible router | Live OpenRouter discovery + circuit breaker, cascading across Groq, Gemini, and OpenAI. |
 | **Vector DB & Retrieval** | `vectra`, MongoDB `VectorChunk`, Qdrant / Atlas `$vectorSearch` | Persistent vector storage blended 50/50 with BM25 lexical scoring and per-document fairness caps. |
-| **Data Parsers** | `pdfjs-dist`, `xlsx`, `csvtojson`, Multer | Local parsing for text PDFs (with password decryption), Excel sheets, CSV, TXT, and JSON. |
+| **Parsers & OCR** | `pdfjs-dist`, `mammoth`, `jszip`, `xlsx`, `csvtojson`, `tesseract.js`, Multer | Local parsing for PDFs (with password decryption), DOCX, PPTX slides, Excel, CSV, TXT, JSON, and image OCR. |
 | **Database** | MongoDB, Mongoose 9 | Stores `User`, `Document`, `VectorChunk`, `Conversation`, and `Usage` collections. |
 
 ---
 
-## 🚀 Getting Started
+## Quickstart
 
 ### Prerequisites
-- Node.js 18+ (Node 22+ recommended for Vectra)
-- MongoDB URI (local or MongoDB Atlas)
-- A `JWT_SECRET` and at least one AI provider API key (`OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`)
 
-### 1. Backend Setup
+- **Node.js 18+** (Node 22+ recommended for Vectra)
+- **MongoDB URI** (local instance or MongoDB Atlas)
+- A `JWT_SECRET` and at least one AI provider key (`OPENROUTER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`)
+
+### 1. Backend
+
 ```bash
 cd backend
 npm install
-# Copy .env.example to .env and configure MONGODB_URI, JWT_SECRET, and AI keys
+# Copy .env.example to .env and set MONGODB_URI, JWT_SECRET, and AI provider keys
 npm start
 ```
 
-### 2. Frontend Setup
+### 2. Frontend
+
 ```bash
 cd Frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**
+Open `http://localhost:5173` in your browser.
 
-### 3. Run Tests & Production Build
+### 3. Tests & Production Build
+
 ```bash
 # Backend unit test suite (Node built-in test runner)
 cd backend && npm test
@@ -127,7 +160,7 @@ cd Frontend && npm run build
 
 ---
 
-## 📁 Project Structure
+## Repository Layout
 
 ```text
 doc-to-dashboard/
@@ -135,7 +168,7 @@ doc-to-dashboard/
 │   ├── server.js                        # Express 5 entry, Helmet/CORS/rate-limits, probes
 │   ├── .env.example                     # Configuration template (AI, Vector DB, budgets)
 │   ├── routes/
-│   │   ├── auth.js                      # Register, login, /me
+│   │   ├── auth.js                      # Register, login, OAuth PKCE, /me
 │   │   ├── upload.js                    # Single, batch, and async queued uploads
 │   │   ├── history.js                   # Dashboard CRUD
 │   │   ├── chat.js                      # Conversations, JSON/SSE agent chat, MD/JSON export
@@ -168,34 +201,39 @@ doc-to-dashboard/
 │   │   ├── analysisEngine.js            # Totals, linear trends, z-score anomalies, Pearson r
 │   │   ├── chatService.js               # Bounded document/history context & schema validation
 │   │   ├── knowledgeGraph.js            # Entity/relation extraction & cross-doc graph merge
-│   │   ├── ocrService.js                # PDF, Excel, CSV, TXT, JSON text extraction
+│   │   ├── ocrService.js                # PDF, DOCX, PPTX, Excel, CSV, TXT, JSON & image OCR
 │   │   ├── jobQueue.js                  # In-process bounded async upload worker queue
 │   │   ├── usageService.js              # Token usage aggregation & daily budget checks
 │   │   └── keepAliveService.js          # Optional self-ping keep-alive timer
-│   └── test/                            # Node test runner suite (10 test modules, 36 tests)
+│   └── test/                            # Node test runner suite (12 test modules, 44 tests)
 └── Frontend/
     ├── public/logo.png
     └── src/
-        ├── App.jsx                      # Routing (Landing, Auth, App, Profile, /gallery)
-        ├── context/AuthContext.jsx      # JWT session management
+        ├── App.jsx                      # Workspace views (Landing, Auth, Studio, Dashboard, Chat, Profile)
+        ├── context/AuthContext.jsx      # JWT & OAuth 2.0 PKCE session management
         ├── components/
-        │   ├── Dashboard.jsx            # Recharts dashboard, exports & integrated chat
-        │   ├── DocumentChat.jsx         # Multi-doc agent chat UI with live steps & citations
+        │   ├── charts/
+        │   │   ├── chartScale.js        # Nice scale ticks, smooth splines, treemap & LTTB
+        │   │   ├── CartesianCharts.jsx  # Custom SVG bar, line, waterfall, Pareto, control band, etc.
+        │   │   ├── RadialAndFlowCharts.jsx # Custom SVG pie, donut, waffle, mekko, sankey, tree, etc.
+        │   │   └── HighDensityCanvasChart.jsx # HiDPI HTML5 Canvas renderer for 200+ point datasets
+        │   ├── Dashboard.jsx            # Power BI-style Visualizations pane, KPIs, tables & exports
+        │   ├── DocumentChat.jsx         # Dedicated dashboard-scoped RAG chat with SSE & Enter-to-send
         │   ├── RelationshipGraph.jsx    # Interactive force-directed Knowledge Graph
         │   ├── DataEditor.jsx           # Tabbed KPI/chart/table/JSON editor
-        │   ├── ChartCard.jsx & KPICard.jsx
-        │   ├── UploadZone.jsx           # Multi-file drag-and-drop (up to 5 files, 20 MB)
-        │   ├── Sidebar.jsx & Loader.jsx
+        │   ├── ChartCard.jsx & KPICard.jsx # Solid chart cards (sort/zoom/scale) & KPI cards
+        │   ├── visualCatalog.js         # 42 Power BI & Zoho Analytics visual definitions
+        │   ├── UploadZone.jsx           # Multi-format drag-and-drop (up to 5 files, 20 MB each)
+        │   ├── Sidebar.jsx & Loader.jsx # Document history with inline delete confirm & ThinkingOrbs
         └── pages/
             ├── LandingPage.jsx
             ├── AuthPage.jsx
-            ├── UserProfile.jsx
-            └── ChartGallery.jsx         # Apache ECharts gallery & connected decomposition trees
+            └── UserProfile.jsx
 ```
 
 ---
 
-## 🔑 Environment Variables
+## Configuration
 
 ```env
 # backend/.env
@@ -239,14 +277,14 @@ KEEP_ALIVE_INTERVAL_MS=600000
 
 ---
 
-## 📡 API Overview
+## API Reference
 
 | Endpoint | Purpose |
-|---|---|
+|----------|---------|
 | `GET /health`, `GET /ready` | Liveness check and MongoDB readiness probe |
 | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | JWT authentication and current-user lookup |
 | `POST /api/upload`, `POST /api/upload/batch` | Synchronous single/multi-file analysis (max 5 files, 20 MB each) |
-| `POST /api/upload/async` → `GET /api/insights/jobs/:id` | Queued batch processing with progress polling |
+| `POST /api/upload/async` -> `GET /api/insights/jobs/:id` | Queued batch processing with progress polling |
 | `GET/PUT/DELETE /api/history/:id` | Dashboard history CRUD and cascading Vector DB cleanup |
 | `POST /api/chat`, `POST /api/chat/stream` | Agentic multi-doc RAG chat (JSON or SSE step streaming) |
 | `GET /api/chat`, `PATCH /api/chat/:id`, `DELETE /api/chat/:id`, `GET /api/chat/:id/export` | Conversation search, rename, delete, and Markdown/JSON export |
