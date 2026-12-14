@@ -1,0 +1,109 @@
+{
+  "dataRoles": [
+    {
+      "displayName": "Category / Axis",
+      "name": "category",
+      "kind": "Grouping"
+    },
+    {
+      "displayName": "Values / Measure",
+      "name": "measure",
+      "kind": "Measure"
+    },
+    {
+      "displayName": "Target / Comparison",
+      "name": "target",
+      "kind": "Measure"
+    }
+  ],
+  "dataViewMappings": [
+    {
+      "categorical": {
+        "categories": {
+          "for": {
+            "in": "category"
+          },
+          "dataReductionAlgorithm": {
+            "top": {}
+          }
+        },
+        "values": {
+          "select": [
+            { "bind": { "to": "measure" } },
+            { "bind": { "to": "target" } }
+          ]
+        }
+      }
+    }
+  ],
+  "objects": {
+    "chartConfig": {
+      "displayName": "Chart Display",
+      "properties": {
+        "chartType": {
+          "displayName": "Visual Type",
+          "type": {
+            "enumeration": [
+              { "displayName": "Clustered Column", "value": "bar" },
+              { "displayName": "Clustered Bar", "value": "horizontal_bar" },
+              { "displayName": "Line Chart", "value": "line" },
+              { "displayName": "Area Chart", "value": "area" },
+              { "displayName": "Step Area / Line", "value": "step_line" },
+              { "displayName": "Line & Clustered Column", "value": "combo" },
+              { "displayName": "Ribbon Chart", "value": "ribbon" },
+              { "displayName": "Symmetric Stream Flow", "value": "stream" },
+              { "displayName": "Control Band (Mean +- Sigma)", "value": "control_band" },
+              { "displayName": "100% Stacked Bar", "value": "stacked_100" },
+              { "displayName": "Waterfall Chart", "value": "waterfall" },
+              { "displayName": "Lollipop Chart", "value": "lollipop" },
+              { "displayName": "Cleveland Dot Plot", "value": "dot_plot" },
+              { "displayName": "Dumbbell Gap Chart", "value": "dumbbell" },
+              { "displayName": "Slope Variance Chart", "value": "slope" },
+              { "displayName": "Bullet Chart", "value": "bullet" },
+              { "displayName": "Butterfly Diverging", "value": "butterfly" },
+              { "displayName": "Pareto 80/20 Chart", "value": "pareto" },
+              { "displayName": "Histogram Distribution", "value": "histogram" },
+              { "displayName": "Box & Whisker Plot", "value": "box_plot" },
+              { "displayName": "Scatter / Bubble Plot", "value": "scatter" },
+              { "displayName": "Gantt / Span Timeline", "value": "gantt" },
+              { "displayName": "Pie Chart", "value": "pie" },
+              { "displayName": "Donut Chart", "value": "donut" },
+              { "displayName": "Semi-Donut Chart", "value": "semi_donut" },
+              { "displayName": "Polar Rose (Nightingale)", "value": "nightingale" },
+              { "displayName": "Waffle 10x10 Grid", "value": "waffle" },
+              { "displayName": "Marimekko Mosaic", "value": "mekko" },
+              { "displayName": "Funnel Chart", "value": "funnel" },
+              { "displayName": "Treemap", "value": "treemap" },
+              { "displayName": "Sunburst Chart", "value": "sunburst" },
+              { "displayName": "Radar / Web Chart", "value": "radar" },
+              { "displayName": "Gauge Meter", "value": "gauge" },
+              { "displayName": "Heatmap Matrix", "value": "heatmap" },
+              { "displayName": "Word Cloud", "value": "word_cloud" },
+              { "displayName": "Rank Leaderboard", "value": "bump" },
+              { "displayName": "Decomposition Tree", "value": "decomposition_tree" },
+              { "displayName": "Sankey Flow Diagram", "value": "sankey" },
+              { "displayName": "Network Graph", "value": "network" },
+              { "displayName": "KPI Sparkline", "value": "kpi_spark" },
+              { "displayName": "Multi-Row KPI Cards", "value": "kpi_cards" },
+              { "displayName": "Data Table", "value": "table" }
+            ]
+          }
+        },
+        "accentColor": {
+          "displayName": "Accent Color",
+          "type": { "fill": { "solid": { "color": true } } }
+        },
+        "showValues": {
+          "displayName": "Show Data Labels",
+          "type": { "bool": true }
+        },
+        "anchorZero": {
+          "displayName": "Zero Baseline",
+          "type": { "bool": true }
+        }
+      }
+    }
+  },
+  "supportsHighlight": true,
+  "privileges": []
+}

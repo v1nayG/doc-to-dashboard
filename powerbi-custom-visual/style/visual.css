@@ -1,0 +1,60 @@
+.docdash-pbi-root {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+.docdash-pbi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.docdash-pbi-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+}
+
+.docdash-pbi-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.docdash-pbi-item {
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+
+.docdash-pbi-item:hover {
+  opacity: 0.86;
+}
+
+.docdash-pbi-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  padding: 16px;
+  box-sizing: border-box;
+}

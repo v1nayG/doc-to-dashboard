@@ -59,7 +59,7 @@ app.use(cors({
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
-    exposedHeaders: ['X-Request-Id'],
+    exposedHeaders: ['X-Request-Id', 'Content-Disposition', 'X-PowerBI-Project', 'X-PowerBI-Custom-Visual'],
 }));
 
 // Health checks (exempt from general rate limiter so Render health probes never receive 429)

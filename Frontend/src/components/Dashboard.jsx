@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, ChevronDown, Edit3, Plus, MessageSquare } from 'lucide-react'
-import { FaFilePdf, FaFileCsv } from 'react-icons/fa6'
-import { BsFiletypePng } from 'react-icons/bs'
+import axios from 'axios'
+import { Download, ChevronDown, Edit3, Plus, MessageSquare, X } from 'lucide-react'
+import { FaFilePdf, FaFileCsv, FaMicrosoft } from 'react-icons/fa6'
+import { BsFiletypePng, BsBarChartFill } from 'react-icons/bs'
 import { SiJson } from 'react-icons/si'
+import { TbPackageExport } from 'react-icons/tb'
 import { ThinkingOrb } from 'thinking-orbs'
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 import jsPDF from 'jspdf'
 import KPICard from './KPICard'
 import ChartCard from './ChartCard'
@@ -20,6 +24,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
   const [selectedChartIndex, setSelectedChartIndex] = useState(0)
   const [chartTypes, setChartTypes] = useState({})
   const [applyToAll, setApplyToAll] = useState(false)
+  const [pbiNotice, setPbiNotice] = useState(null)
 
   useEffect(() => {
     setCurrentData(data)
@@ -134,6 +139,66 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
     document.body.removeChild(link);
   }
 
+  const triggerBlobDownload = (blob, filename) => {
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  }
+
+  const readFilenameHeader = (disposition, fallback) => {
+    const match = typeof disposition === 'string' && disposition.match(/filename="?([^"]+)"?/i)
+    return match ? match[1] : fallback
+  }
+
+  const handleExportPowerBI = async (mode = 'hybrid') => {
+    setExporting(true)
+    setPbiNotice(null)
+    try {
+      const response = await axios.post(
+        `${API_BASE}/insights/export/powerbi`,
+        { dashboard: currentData, mode, chartTypes },
+        { responseType: 'blob' }
+      )
+      const fallbackName = `${(currentData.title || 'DocDash_Report').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pbip.zip`
+      const filename = readFilenameHeader(response.headers?.['content-disposition'], fallbackName)
+      const slug = response.headers?.['x-powerbi-project'] || filename.replace(/\.pbip\.zip$/i, '')
+      const usesCustom = response.headers?.['x-powerbi-custom-visual'] === 'true'
+      triggerBlobDownload(new Blob([response.data], { type: 'application/zip' }), filename)
+      setPbiNotice({ filename, slug, mode, usesCustom })
+    } catch (err) {
+      let msg = 'Failed to export Power BI project.'
+      if (err.response?.data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await err.response.data.text())
+          if (parsed?.error) msg = parsed.error
+        } catch (_) {}
+      } else if (err.response?.data?.error) {
+        msg = err.response.data.error
+      }
+      alert(msg)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleDownloadCustomVisual = async () => {
+    setExporting(true)
+    try {
+      const response = await axios.get(`${API_BASE}/insights/export/powerbi/visual`, { responseType: 'blob' })
+      const filename = readFilenameHeader(response.headers?.['content-disposition'], 'DocDashUniversal.1.0.0.0.pbiviz')
+      triggerBlobDownload(new Blob([response.data], { type: 'application/octet-stream' }), filename)
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not download DocDash custom visual (.pbiviz).')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const handleSaveEdit = (newData) => {
     const updated = { ...newData, isEdited: true };
     setCurrentData(updated);
@@ -243,6 +308,28 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
                     <SiJson className="format-logo" size={16} style={{ color: '#F59E0B', flexShrink: 0 }} />
                     Download JSON Data
                   </button>
+                  <div className="dropdown-divider" />
+                  <button className="dropdown-item" onClick={() => { handleExportPowerBI('hybrid'); setExportMenuOpen(false); }}>
+                    <BsBarChartFill className="format-logo" size={16} style={{ color: '#F2C811', flexShrink: 0 }} />
+                    <span className="dropdown-item-stack">
+                      <span>Power BI Project (.pbip)</span>
+                      <span className="dropdown-item-sub">TMDL model + custom visuals</span>
+                    </span>
+                  </button>
+                  <button className="dropdown-item" onClick={() => { handleExportPowerBI('native'); setExportMenuOpen(false); }}>
+                    <FaMicrosoft className="format-logo" size={15} style={{ color: '#00A4EF', flexShrink: 0 }} />
+                    <span className="dropdown-item-stack">
+                      <span>Power BI Native Only</span>
+                      <span className="dropdown-item-sub">Built-in visuals, zero prompts</span>
+                    </span>
+                  </button>
+                  <button className="dropdown-item" onClick={() => { handleDownloadCustomVisual(); setExportMenuOpen(false); }}>
+                    <TbPackageExport className="format-logo" size={16} style={{ color: '#8B5CF6', flexShrink: 0 }} />
+                    <span className="dropdown-item-stack">
+                      <span>DocDash Visual (.pbiviz)</span>
+                      <span className="dropdown-item-sub">TypeScript 42-chart plugin</span>
+                    </span>
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -256,6 +343,21 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       </div>
 
       <div className="dashboard-wrapper" id="dashboard-content">
+        {pbiNotice && (
+          <div className="pbi-export-notice" role="status">
+            <div className="pbi-export-notice-body">
+              <BsBarChartFill size={16} style={{ color: '#F2C811', flexShrink: 0 }} />
+              <div>
+                <strong>{pbiNotice.filename}</strong> downloaded with embedded TMDL data tables &amp; measures.
+                {' '}Extract the ZIP, double-click <code>{pbiNotice.slug}.pbip</code> in Power BI Desktop
+                {pbiNotice.usesCustom ? ' (click Enable if prompted for DocDash Custom Visual)' : ''}, and press <code>Ctrl+S</code> to save as <code>.pbix</code>.
+              </div>
+            </div>
+            <button type="button" className="pbi-export-notice-close" onClick={() => setPbiNotice(null)} aria-label="Dismiss Power BI notice">
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {/* Summary */}
         {currentData.summary && (
           <motion.div

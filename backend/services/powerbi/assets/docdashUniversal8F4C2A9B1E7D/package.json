@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0.0",
+  "author": {
+    "name": "DocDash AI",
+    "email": "support@docdash.ai"
+  },
+  "resources": [
+    {
+      "resourceId": "rId0",
+      "sourceType": 5,
+      "file": "resources/docdashUniversal8F4C2A9B1E7D.pbiviz.json"
+    }
+  ],
+  "visual": {
+    "name": "docDashUniversal",
+    "displayName": "DocDash Universal Chart",
+    "guid": "docdashUniversal8F4C2A9B1E7D",
+    "visualClassName": "DocDashVisual",
+    "version": "1.0.0.0",
+    "description": "Multi-mode custom chart visual rendering DocDash AI visualizations (Waffle, Mekko, Lollipop, Slope, Control Band, Nightingale Rose, Sankey, Bullet, Funnel, Pareto, Waterfall, Heatmap, Radar, Gauge) inside Power BI Desktop.",
+    "supportUrl": "https://doc-to-dashboard.vercel.app",
+    "gitHubUrl": "https://github.com/v1nayG/doc-to-dashboard"
+  },
+  "metadata": {
+    "pbivizjson": {
+      "resourceId": "rId0"
+    }
+  }
+}

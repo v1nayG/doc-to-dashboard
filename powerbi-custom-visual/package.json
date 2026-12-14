@@ -1,0 +1,18 @@
+{
+  "name": "docdash-universal-visual",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeScript Power BI Custom Visual rendering DocDash AI multi-metric charts inside Power BI Desktop and exported PBIP reports.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/package-pbiviz.mjs",
+    "package": "node scripts/package-pbiviz.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "jszip": "^3.10.1",
+    "powerbi-visuals-api": "~5.3.0",
+    "typescript": "~5.7.3"
+  }
+}

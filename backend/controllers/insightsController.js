@@ -5,6 +5,7 @@ const { analyzeDocuments, compareDocuments } = require('../services/analysisEngi
 const { retrieveChunks } = require('../services/retrieval');
 const { recordUsage, summarizeUsage } = require('../services/usageService');
 const { uploadJobs } = require('../services/jobQueue');
+const { exportPowerBiProjectBuffer, getStandalonePbiviz } = require('../services/powerbi/pbipPackager');
 
 const MAX_DOCUMENTS = 5;
 const GRAPH_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -97,4 +98,51 @@ const usage = async (req, res) => {
     }
 };
 
-module.exports = { analyze, buildGraph, search, usage };
+const exportPowerBi = async (req, res) => {
+    try {
+        let dashboard = req.body?.dashboard;
+        const documentId = req.body?.documentId;
+
+        if (!dashboard && documentId) {
+            if (!mongoose.Types.ObjectId.isValid(String(documentId))) {
+                return res.status(400).json({ error: 'Invalid documentId.' });
+            }
+            const doc = await Document.findOne({ _id: documentId, user: req.user._id }).select('fileName dashboardData');
+            if (!doc || !doc.dashboardData) {
+                return res.status(404).json({ error: 'Document dashboard not found.' });
+            }
+            dashboard = doc.dashboardData;
+        }
+
+        if (!dashboard || typeof dashboard !== 'object') {
+            return res.status(400).json({ error: 'Dashboard payload is required.' });
+        }
+
+        const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'hybrid';
+        const chartTypes = req.body?.chartTypes && typeof req.body.chartTypes === 'object' ? req.body.chartTypes : {};
+
+        const result = await exportPowerBiProjectBuffer({ dashboard, mode, chartTypes });
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+        res.setHeader('X-PowerBI-Project', result.projectSlug);
+        res.setHeader('X-PowerBI-Custom-Visual', result.meta.usesCustomVisual ? 'true' : 'false');
+        return res.send(result.buffer);
+    } catch (error) {
+        console.error('Power BI export failed:', error.message);
+        return res.status(500).json({ error: 'Could not generate Power BI export.' });
+    }
+};
+
+const exportPowerBiCustomVisual = async (req, res) => {
+    try {
+        const { buffer, filename } = getStandalonePbiviz();
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        return res.send(buffer);
+    } catch (error) {
+        console.error('Power BI custom visual download failed:', error.message);
+        return res.status(500).json({ error: 'Custom visual package is unavailable.' });
+    }
+};
+
+module.exports = { analyze, buildGraph, search, usage, exportPowerBi, exportPowerBiCustomVisual };
