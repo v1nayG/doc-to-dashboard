@@ -4,7 +4,10 @@ const JSZip = require('jszip');
 
 const { CUSTOM_VISUAL_GUID, VISUAL_MAPPINGS, resolvePowerBiVisual } = require('../services/powerbi/visualRegistry');
 const { buildSemanticModel, escapeDaxString, toNumericValue } = require('../services/powerbi/tmdlBuilder');
-const { buildPowerBiProject, exportPowerBiProjectBuffer, getStandalonePbiviz } = require('../services/powerbi/pbipPackager');
+const { buildPowerBiProject, exportPowerBiProjectBuffer, getStandalonePbiviz, previewPowerBiPipeline } = require('../services/powerbi/pbipPackager');
+const { parseDateLike, profileDashboardTables } = require('../services/powerbi/dataProfiler');
+const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('../services/powerbi/relationshipDetector');
+const { validateAiMeasure } = require('../services/powerbi/aiPipelineEnhancer');
 
 const SAMPLE_DASHBOARD = {
   title: 'Q4 "Global" Revenue & Ops Review',
@@ -183,5 +186,79 @@ describe('Power BI PBIP & PBIVIZ Packager', () => {
     const pvZip = await JSZip.loadAsync(pbiviz.buffer);
     assert.ok(pvZip.files['package.json']);
     assert.ok(pvZip.files[`resources/${CUSTOM_VISUAL_GUID}.pbiviz.json`]);
+  });
+});
+
+describe('Power BI End-to-End Pipeline (Profiling, Relationships, DAX)', () => {
+  const MULTI_TABLE_DASHBOARD = {
+    title: 'Enterprise Sales Pipeline',
+    kpis: [{ label: 'Revenue', value: '$450K', unit: '$', trend: 'up' }],
+    charts: [],
+    tables: [
+      {
+        title: 'Sales Orders',
+        headers: ['OrderDate', 'Region', 'Actual', 'Target'],
+        rows: [
+          ['Jan 2025', 'North America ', '$120,000', '$100,000'],
+          ['Feb 2025', 'EMEA', '$95,000', '$100,000'],
+          ['Feb 2025', 'EMEA', '$95,000', '$100,000'], // duplicate row
+          ['Mar 2025', 'APAC', '$80,000', '$75,000'],
+        ],
+      },
+      {
+        title: 'Region Targets',
+        headers: ['Region', 'Owner'],
+        rows: [
+          ['North America', 'Alice'],
+          ['EMEA', 'Bob'],
+          ['APAC', 'Charlie'],
+        ],
+      },
+    ],
+  };
+
+  it('cleans currency/dates, removes duplicates, and builds Dim_Calendar + relationships.tmdl', async () => {
+    assert.equal(parseDateLike('Jan 2025'), '2025-01-01');
+    assert.equal(parseDateLike('Q2 2025'), '2025-04-01');
+
+    const { profiledTables, summary } = profileDashboardTables(MULTI_TABLE_DASHBOARD);
+    assert.equal(summary.totalDuplicatesRemoved, 1);
+    assert.equal(profiledTables[0].rowCount, 3);
+    assert.equal(profiledTables[0].columns[0].daxType, 'DATETIME');
+    assert.equal(profiledTables[0].columns[2].daxType, 'INTEGER');
+
+    const cal = buildDimCalendar(profiledTables);
+    assert.ok(cal && cal.tableName === 'Dim_Calendar');
+    const rels = detectRelationships(profiledTables, cal);
+    assert.ok(rels.some((r) => r.toTable === 'Dim_Calendar'));
+    assert.ok(rels.some((r) => r.fromTable === 'Sales_Orders' && r.toTable === 'Region_Targets' && r.toColumn === 'Region'));
+
+    const relTmdl = buildRelationshipsTmdl(rels);
+    assert.ok(relTmdl.includes('fromColumn:') && relTmdl.includes('toColumn:'));
+    assert.ok(relTmdl.includes('crossFilteringBehavior: bothDirections'));
+
+    const preview = await previewPowerBiPipeline({ dashboard: MULTI_TABLE_DASHBOARD, useAI: false });
+    assert.ok(preview.measures.some((m) => m.name.startsWith('YTD_T1_')));
+    assert.ok(preview.measures.some((m) => m.name.startsWith('Variance_T1')));
+    assert.ok(preview.tables[0].powerQueryM.includes('Table.TransformColumnTypes'));
+
+    const built = buildPowerBiProject({ dashboard: MULTI_TABLE_DASHBOARD, mode: 'native' });
+    const paths = Object.keys(built.projectFiles);
+    assert.ok(paths.some((p) => p.endsWith('definition/relationships.tmdl')));
+    assert.ok(paths.some((p) => p.endsWith('definition/tables/Dim_Calendar.tmdl')));
+  });
+
+  it('validates AI-proposed DAX measures against actual model schema', () => {
+    const map = new Map([['Data_1_Sales', new Set(['Actual', 'Target'])]]);
+    assert.equal(validateAiMeasure({
+      name: 'BeatRate',
+      tableName: 'Data_1_Sales',
+      expression: "DIVIDE(SUM('Data_1_Sales'[Actual]), SUM('Data_1_Sales'[Target]), 0)",
+    }, map), true);
+    assert.equal(validateAiMeasure({
+      name: 'Hallucinated',
+      tableName: 'Data_1_Sales',
+      expression: "SUM('Data_1_Sales'[NonExistentCol])",
+    }, map), false);
   });
 });

@@ -5,7 +5,7 @@ const { analyzeDocuments, compareDocuments } = require('../services/analysisEngi
 const { retrieveChunks } = require('../services/retrieval');
 const { recordUsage, summarizeUsage } = require('../services/usageService');
 const { uploadJobs } = require('../services/jobQueue');
-const { exportPowerBiProjectBuffer, getStandalonePbiviz } = require('../services/powerbi/pbipPackager');
+const { exportPowerBiProjectBuffer, getStandalonePbiviz, previewPowerBiPipeline } = require('../services/powerbi/pbipPackager');
 
 const MAX_DOCUMENTS = 5;
 const GRAPH_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -120,8 +120,9 @@ const exportPowerBi = async (req, res) => {
 
         const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'hybrid';
         const chartTypes = req.body?.chartTypes && typeof req.body.chartTypes === 'object' ? req.body.chartTypes : {};
+        const pipelineConfig = req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {};
 
-        const result = await exportPowerBiProjectBuffer({ dashboard, mode, chartTypes });
+        const result = await exportPowerBiProjectBuffer({ dashboard, mode, chartTypes, pipelineConfig });
         res.setHeader('Content-Type', 'application/zip');
         res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
         res.setHeader('X-PowerBI-Project', result.projectSlug);
@@ -145,4 +146,20 @@ const exportPowerBiCustomVisual = async (req, res) => {
     }
 };
 
-module.exports = { analyze, buildGraph, search, usage, exportPowerBi, exportPowerBiCustomVisual };
+const previewPowerBi = async (req, res) => {
+    try {
+        const dashboard = req.body?.dashboard;
+        if (!dashboard || typeof dashboard !== 'object') {
+            return res.status(400).json({ error: 'Dashboard payload is required.' });
+        }
+        const pipelineConfig = req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {};
+        const useAI = req.body?.useAI === true;
+        const preview = await previewPowerBiPipeline({ dashboard, pipelineConfig, useAI });
+        return res.json(preview);
+    } catch (error) {
+        console.error('Power BI pipeline preview failed:', error.message);
+        return res.status(500).json({ error: 'Could not preview Power BI pipeline.' });
+    }
+};
+
+module.exports = { analyze, buildGraph, search, usage, exportPowerBi, exportPowerBiCustomVisual, previewPowerBi };

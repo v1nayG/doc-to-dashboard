@@ -1,20 +1,21 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import axios from 'axios'
-import { Download, ChevronDown, Edit3, Plus, MessageSquare, X } from 'lucide-react'
+import { Download, ChevronDown, Edit3, Plus, MessageSquare, SlidersHorizontal, X } from 'lucide-react'
 import { FaFilePdf, FaFileCsv, FaMicrosoft } from 'react-icons/fa6'
 import { BsFiletypePng, BsBarChartFill } from 'react-icons/bs'
 import { SiJson } from 'react-icons/si'
 import { TbPackageExport } from 'react-icons/tb'
 import { ThinkingOrb } from 'thinking-orbs'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 import jsPDF from 'jspdf'
 import KPICard from './KPICard'
 import ChartCard from './ChartCard'
 import DataEditor from './DataEditor'
+import PowerBIPipelineModal from './PowerBIPipelineModal'
 import { POWERBI_VISUALS } from './visualCatalog'
 import domtoimage from 'dom-to-image-more'
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToChat }) {
   const [exporting, setExporting] = useState(false)
@@ -25,6 +26,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
   const [chartTypes, setChartTypes] = useState({})
   const [applyToAll, setApplyToAll] = useState(false)
   const [pbiNotice, setPbiNotice] = useState(null)
+  const [pbiStudioOpen, setPbiStudioOpen] = useState(false)
 
   useEffect(() => {
     setCurrentData(data)
@@ -155,13 +157,13 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
     return match ? match[1] : fallback
   }
 
-  const handleExportPowerBI = async (mode = 'hybrid') => {
+  const handleExportPowerBI = async (mode = 'hybrid', pipelineConfig = {}) => {
     setExporting(true)
     setPbiNotice(null)
     try {
       const response = await axios.post(
         `${API_BASE}/insights/export/powerbi`,
-        { dashboard: currentData, mode, chartTypes },
+        { dashboard: currentData, mode, chartTypes, pipelineConfig },
         { responseType: 'blob' }
       )
       const fallbackName = `${(currentData.title || 'DocDash_Report').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pbip.zip`
@@ -223,6 +225,13 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
           data={currentData} 
           onSave={handleSaveEdit} 
           onClose={() => setIsEditing(false)} 
+        />
+      )}
+      {pbiStudioOpen && (
+        <PowerBIPipelineModal
+          dashboard={currentData}
+          onClose={() => setPbiStudioOpen(false)}
+          onExport={(mode, cfg) => handleExportPowerBI(mode, cfg)}
         />
       )}
 
@@ -309,6 +318,13 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
                     Download JSON Data
                   </button>
                   <div className="dropdown-divider" />
+                  <button className="dropdown-item" onClick={() => { setPbiStudioOpen(true); setExportMenuOpen(false); }}>
+                    <SlidersHorizontal className="format-logo" size={16} style={{ color: '#F2C811', flexShrink: 0 }} />
+                    <span className="dropdown-item-stack">
+                      <span>Power BI Pipeline Studio…</span>
+                      <span className="dropdown-item-sub">Clean, relationships &amp; DAX</span>
+                    </span>
+                  </button>
                   <button className="dropdown-item" onClick={() => { handleExportPowerBI('hybrid'); setExportMenuOpen(false); }}>
                     <BsBarChartFill className="format-logo" size={16} style={{ color: '#F2C811', flexShrink: 0 }} />
                     <span className="dropdown-item-stack">

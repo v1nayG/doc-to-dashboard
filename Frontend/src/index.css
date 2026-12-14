@@ -1211,6 +1211,239 @@ body {
   color: var(--text-primary);
 }
 
+/* ─── Power BI Pipeline Studio Modal ─────────────────────────────────── */
+.pbi-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(6, 7, 10, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.pbi-modal-panel {
+  width: min(920px, 94vw);
+  max-height: 86vh;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pbi-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.pbi-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pbi-modal-title-group h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.pbi-modal-title-group p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.pbi-modal-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-well);
+}
+.pbi-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pbi-tab-btn.active {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.pbi-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 280px;
+}
+.pbi-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pbi-toggles-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pbi-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.pbi-section-card, .pbi-dax-row {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+}
+.pbi-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pbi-muted {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.pbi-log-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.pbi-log-chip {
+  font-size: 0.69rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.pbi-col-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pbi-col-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.73rem;
+}
+.pbi-col-name { font-weight: 600; color: var(--text-primary); }
+.pbi-col-type { font-size: 0.66rem; color: #3b82f6; font-weight: 700; }
+.pbi-col-null { font-size: 0.66rem; color: #f59e0b; }
+.pbi-rel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+  cursor: pointer;
+}
+.pbi-rel-row.active {
+  border-color: var(--border-strong);
+}
+.pbi-rel-expr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  font-size: 0.78rem;
+}
+.pbi-rel-arrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.pbi-dax-code {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+.pbi-calendar-banner, .pbi-empty-note, .pbi-modal-loading, .pbi-modal-error {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.pbi-modal-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 160px;
+}
+.pbi-modal-error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #ef4444;
+  margin-bottom: 10px;
+}
+.pbi-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-well);
+}
+.pbi-mode-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+.pbi-mode-select select {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.76rem;
+}
+
 /* ─── Section Labels ─────────────────────────────────────────────────── */
 .section-header-row {
   display: flex;

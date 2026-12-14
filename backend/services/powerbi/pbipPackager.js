@@ -4,6 +4,8 @@ const JSZip = require('jszip');
 const { CUSTOM_VISUAL_GUID, CUSTOM_VISUAL_VERSION } = require('./visualRegistry');
 const { buildSemanticModel, sanitizeName } = require('./tmdlBuilder');
 const { buildPbirReport } = require('./pbirBuilder');
+const { profileDashboardTables } = require('./dataProfiler');
+const { enhancePipelineWithAI } = require('./aiPipelineEnhancer');
 
 const ASSETS_DIR = path.join(__dirname, 'assets', CUSTOM_VISUAL_GUID);
 const VALID_MODES = new Set(['hybrid', 'native', 'custom']);
@@ -68,10 +70,75 @@ function buildOpenInstructions({ projectSlug, modelMeta, reportSummary, mode }) 
 }
 
 /**
+ * Runs Stages 1-3 (with optional AI semantic enrichment) and returns a compact
+ * preview payload for the interactive Power BI Pipeline Studio modal.
+ */
+async function previewPowerBiPipeline({ dashboard, pipelineConfig = {}, useAI = false }) {
+  if (!dashboard || typeof dashboard !== 'object') {
+    throw new Error('Dashboard payload is required for Power BI pipeline preview');
+  }
+
+  let aiSuggestions = { suggestedLinks: [], customMeasures: [], aiUsed: false };
+  if (useAI) {
+    const { profiledTables } = profileDashboardTables(dashboard, pipelineConfig.cleaningOptions || {});
+    aiSuggestions = await enhancePipelineWithAI({
+      title: dashboard.title || 'DocDash Report',
+      profiledTables,
+      charts: dashboard.charts || [],
+    });
+  }
+
+  const mergedConfig = {
+    ...pipelineConfig,
+    aiSuggestedLinks: [
+      ...(Array.isArray(pipelineConfig.aiSuggestedLinks) ? pipelineConfig.aiSuggestedLinks : []),
+      ...aiSuggestions.suggestedLinks,
+    ],
+    aiMeasures: [
+      ...(Array.isArray(pipelineConfig.aiMeasures) ? pipelineConfig.aiMeasures : []),
+      ...aiSuggestions.customMeasures,
+    ],
+  };
+
+  const { modelMeta } = buildSemanticModel(dashboard, mergedConfig);
+  return {
+    title: modelMeta.title,
+    profilingSummary: modelMeta.profilingSummary,
+    dimCalendar: modelMeta.dimCalendar,
+    tables: modelMeta.tableMeta.map((t) => ({
+      tableName: t.tableName,
+      title: t.title,
+      rowCount: t.rowCount,
+      cleaningLog: t.cleaningLog,
+      powerQueryM: t.powerQueryM,
+      columns: t.columns.map((c) => ({
+        colName: c.colName,
+        displayLabel: c.displayLabel,
+        daxType: c.daxType,
+        nullCount: c.nullCount,
+        uniqueCount: c.uniqueCount,
+        isDate: c.isDate,
+        isKeyCandidate: c.isKeyCandidate,
+      })),
+    })),
+    relationships: modelMeta.relationships,
+    measures: modelMeta.synthesizedMeasures,
+    ai: {
+      used: aiSuggestions.aiUsed,
+      provider: aiSuggestions.provider || null,
+      model: aiSuggestions.model || null,
+      suggestedLinksCount: aiSuggestions.suggestedLinks.length,
+      customMeasuresCount: aiSuggestions.customMeasures.length,
+    },
+    resolvedPipelineConfig: mergedConfig,
+  };
+}
+
+/**
  * Generates an in-memory map of relative paths -> file content strings,
  * plus project metadata, ready to zip or materialize on disk.
  */
-function buildPowerBiProject({ dashboard, mode = 'hybrid', chartTypes = {} }) {
+function buildPowerBiProject({ dashboard, mode = 'hybrid', chartTypes = {}, pipelineConfig = {} }) {
   if (!dashboard || typeof dashboard !== 'object') {
     throw new Error('Dashboard payload is required for Power BI export');
   }
@@ -80,7 +147,7 @@ function buildPowerBiProject({ dashboard, mode = 'hybrid', chartTypes = {} }) {
   const projectSlug = makeProjectSlug(dashboard.title || 'DocDash_Report');
   const customVisualAsset = safeMode === 'native' ? null : loadCustomVisualAssets();
 
-  const { files: tmdlFiles, modelMeta } = buildSemanticModel(dashboard);
+  const { files: tmdlFiles, modelMeta } = buildSemanticModel(dashboard, pipelineConfig);
   const { pbipManifest, reportFiles, summary } = buildPbirReport({
     projectSlug,
     dashboard,
@@ -160,5 +227,6 @@ module.exports = {
   buildPowerBiProject,
   exportPowerBiProjectBuffer,
   getStandalonePbiviz,
+  previewPowerBiPipeline,
   makeProjectSlug,
 };

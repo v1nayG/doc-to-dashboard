@@ -1,98 +1,21 @@
 const crypto = require('crypto');
+const {
+  sanitizeName,
+  makeUniqueName,
+  escapeDaxString,
+  toNumericValue,
+  formatDaxCell,
+} = require('./tmdlBuilderHelpers');
+const { profileDashboardTables } = require('./dataProfiler');
+const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('./relationshipDetector');
+const { synthesizeTableMeasures } = require('./daxSynthesizer');
 
 const MAX_INLINE_ROWS = 1500;
 
-function sanitizeName(raw, fallback = 'Item', maxLen = 40) {
-  const cleaned = String(raw || '')
-    .replace(/[^a-zA-Z0-9 _-]+/g, ' ')
-    .trim()
-    .replace(/\s+/g, '_');
-  const sliced = (cleaned || fallback).slice(0, maxLen).replace(/^_+|_+$/g, '');
-  if (!sliced || /^[0-9]/.test(sliced)) {
-    return `${fallback}_${sliced || '1'}`.slice(0, maxLen);
-  }
-  return sliced;
-}
-
-function makeUniqueName(candidate, usedSet) {
-  let name = candidate;
-  let n = 2;
-  while (usedSet.has(name.toLowerCase())) {
-    name = `${candidate.slice(0, 34)}_${n}`;
-    n += 1;
-  }
-  usedSet.add(name.toLowerCase());
-  return name;
-}
-
-function escapeDaxString(val) {
-  return String(val ?? '')
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/"/g, '""')
-    .slice(0, 500);
-}
-
-function toNumericValue(val) {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  const str = String(val ?? '').trim();
-  if (!str) return null;
-  const suffixMatch = str.match(/^[-+$₹€£\s]*([0-9][0-9,]*\.?[0-9]*)\s*([KMBkmb])?%?\s*$/);
-  if (suffixMatch) {
-    let num = Number(suffixMatch[1].replace(/,/g, ''));
-    if (!Number.isFinite(num)) return null;
-    if (str.trim().startsWith('-')) num = -Math.abs(num);
-    const mult = { k: 1e3, m: 1e6, b: 1e9 }[(suffixMatch[2] || '').toLowerCase()] || 1;
-    return num * mult;
-  }
-  const stripped = Number(str.replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(stripped) && /[0-9]/.test(str) ? stripped : null;
-}
-
-function inferColumnMeta(headers, rows) {
-  const usedCols = new Set();
-  return headers.map((h, colIdx) => {
-    const colName = makeUniqueName(sanitizeName(h, `Col_${colIdx + 1}`, 32), usedCols);
-    const displayLabel = String(h || `Column ${colIdx + 1}`).trim() || `Column ${colIdx + 1}`;
-    const samples = rows
-      .slice(0, MAX_INLINE_ROWS)
-      .map((r) => r?.[colIdx])
-      .filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
-
-    let allInt = samples.length > 0;
-    let allNum = samples.length > 0;
-
-    for (const sample of samples) {
-      const n = typeof sample === 'number' ? sample : toNumericValue(sample);
-      if (n === null || !Number.isFinite(n)) {
-        allInt = false;
-        allNum = false;
-        break;
-      }
-      if (!Number.isInteger(n)) {
-        allInt = false;
-      }
-    }
-
-    const tmdlType = allInt ? 'int64' : allNum ? 'double' : 'string';
-    const daxType = allInt ? 'INTEGER' : allNum ? 'DOUBLE' : 'STRING';
-    return { colName, displayLabel, colIdx, tmdlType, daxType };
-  });
-}
-
-function formatDaxCell(rawValue, daxType) {
-  if (daxType === 'INTEGER') {
-    const n = toNumericValue(rawValue);
-    return Number.isFinite(n) ? String(Math.round(n)) : '0';
-  }
-  if (daxType === 'DOUBLE') {
-    const n = toNumericValue(rawValue);
-    return Number.isFinite(n) ? String(Number(n.toFixed(6))) : '0.0';
-  }
-  return `"${escapeDaxString(rawValue ?? '')}"`;
-}
-
 function buildDataTableExpression(colDefs, rows) {
-  const safeRows = rows.length ? rows.slice(0, MAX_INLINE_ROWS) : [colDefs.map((c) => (c.daxType === 'STRING' ? 'No Data' : 0))];
+  const safeRows = rows.length
+    ? rows.slice(0, MAX_INLINE_ROWS)
+    : [colDefs.map((c) => (c.daxType === 'STRING' ? 'No Data' : c.daxType === 'DATETIME' ? '2025-01-01' : 0))];
   const schemaArgs = colDefs.map((c) => `"${escapeDaxString(c.colName)}", ${c.daxType}`).join(', ');
   const rowLiterals = safeRows
     .map((r) => `{ ${colDefs.map((c, idx) => formatDaxCell(r[idx], c.daxType)).join(', ')} }`)
@@ -107,9 +30,10 @@ function buildTableTmdl({ tableName, columns, measures = [], rows }) {
     lines.push(`\tcolumn ${col.colName}`);
     lines.push(`\t\tdataType: ${col.tmdlType}`);
     if (col.formatString) lines.push(`\t\tformatString: ${col.formatString}`);
+    if (col.isKey) lines.push(`\t\tisKey`);
     if (col.isHidden) lines.push(`\t\tisHidden`);
     lines.push(`\t\tlineageTag: ${crypto.randomUUID()}`);
-    lines.push(`\t\tsummarizeBy: ${col.summarizeBy || (col.tmdlType === 'string' ? 'none' : 'sum')}`);
+    lines.push(`\t\tsummarizeBy: ${col.summarizeBy || (col.tmdlType === 'string' || col.tmdlType === 'dateTime' ? 'none' : 'sum')}`);
     lines.push(`\t\tsourceColumn: [${col.colName}]`);
     if (col.sortByColumn) lines.push(`\t\tsortByColumn: ${col.sortByColumn}`);
     lines.push('');
@@ -142,19 +66,18 @@ function kpiFormatString(unit) {
 }
 
 /**
- * Builds the complete SemanticModel TMDL folder structure in memory.
- * @param {object} dashboard
- * @returns {{ files: Record<string, string>, modelMeta: object }}
+ * Runs Stages 1-3 (Profiling/Cleaning, Relationships/Calendar, DAX Synthesis)
+ * and builds the complete SemanticModel TMDL folder structure in memory.
  */
-function buildSemanticModel(dashboard) {
+function buildSemanticModel(dashboard, pipelineConfig = {}) {
   const title = String(dashboard?.title || 'DocDash Report').trim() || 'DocDash Report';
   const kpis = Array.isArray(dashboard?.kpis) ? dashboard.kpis : [];
   const charts = Array.isArray(dashboard?.charts) ? dashboard.charts : [];
-  const tables = Array.isArray(dashboard?.tables) ? dashboard.tables : [];
 
   const files = {};
   const tableNames = [];
   const usedTableNames = new Set();
+  const usedMeasureNames = new Set();
 
   // 1. KPI_Metrics table + explicit DAX measure per KPI
   const kpiMeta = [];
@@ -192,7 +115,7 @@ function buildSemanticModel(dashboard) {
 
       kpiRows.push([sortOrder, uniqueLabel, rawDisplay, isNumeric ? numeric : 0, unit, trend]);
 
-      const measureName = `KPI_${sortOrder}`;
+      const measureName = makeUniqueName(`KPI_${sortOrder}`, usedMeasureNames);
       const expr = isNumeric
         ? `CALCULATE(MAX('${tblName}'[NumericValue]), '${tblName}'[SortOrder] = ${sortOrder})`
         : `CALCULATE(MAX('${tblName}'[DisplayValue]), '${tblName}'[SortOrder] = ${sortOrder})`;
@@ -252,27 +175,15 @@ function buildSemanticModel(dashboard) {
       return hasTarget ? [pIdx + 1, cat, val, toNumericValue(pt?.target) ?? 0] : [pIdx + 1, cat, val];
     });
 
-    const mTotal = `Chart_${idx + 1}_Total`;
-    const mAvg = `Chart_${idx + 1}_Avg`;
-    const mTarget = `Chart_${idx + 1}_Target`;
+    const mTotal = makeUniqueName(`Chart_${idx + 1}_Total`, usedMeasureNames);
+    const mAvg = makeUniqueName(`Chart_${idx + 1}_Avg`, usedMeasureNames);
+    const mTarget = makeUniqueName(`Chart_${idx + 1}_Target`, usedMeasureNames);
     const measures = [
-      {
-        name: mTotal,
-        expression: `SUM('${tblName}'[Value])`,
-        formatString: '#,0.##',
-      },
-      {
-        name: mAvg,
-        expression: `AVERAGE('${tblName}'[Value])`,
-        formatString: '#,0.##',
-      },
+      { name: mTotal, expression: `SUM('${tblName}'[Value])`, formatString: '#,0.##' },
+      { name: mAvg, expression: `AVERAGE('${tblName}'[Value])`, formatString: '#,0.##' },
     ];
     if (hasTarget) {
-      measures.push({
-        name: mTarget,
-        expression: `SUM('${tblName}'[TargetValue])`,
-        formatString: '#,0.##',
-      });
+      measures.push({ name: mTarget, expression: `SUM('${tblName}'[TargetValue])`, formatString: '#,0.##' });
     }
 
     files[`definition/tables/${tblName}.tmdl`] = buildTableTmdl({
@@ -296,31 +207,68 @@ function buildSemanticModel(dashboard) {
     });
   });
 
-  // 3. Data Tables (one table per extracted table)
+  // 3. Stage 1: Profile & Clean Data_* tables
+  const cleaningOptions = pipelineConfig.cleaningOptions || {};
+  const { profiledTables, summary: profilingSummary } = profileDashboardTables(dashboard, cleaningOptions);
+  profiledTables.forEach((pt) => usedTableNames.add(pt.tableName.toLowerCase()));
+
+  // 4. Stage 2: Dim_Calendar + Relationships
+  const shouldGenerateCalendar = pipelineConfig.generateCalendar !== false;
+  const dimCalendar = shouldGenerateCalendar ? buildDimCalendar(profiledTables) : null;
+  const aiSuggestedLinks = pipelineConfig.aiSuggestedLinks || [];
+  let relationships = detectRelationships(profiledTables, dimCalendar, aiSuggestedLinks);
+
+  if (Array.isArray(pipelineConfig.disabledRelationships)) {
+    const disabledSet = new Set(pipelineConfig.disabledRelationships);
+    relationships = relationships.map((r) => ({
+      ...r,
+      enabled: !disabledSet.has(`${r.fromTable}.${r.fromColumn}->${r.toTable}.${r.toColumn}`),
+    }));
+  }
+
+  // 5. Stage 3: Synthesize DAX Measures (deterministic + validated AI measures)
+  const { byTable: measuresByTable, allMeasures } = synthesizeTableMeasures({
+    profiledTables,
+    relationships,
+    aiMeasures: pipelineConfig.aiMeasures || [],
+    usedMeasureNames,
+  });
+
   const tableMeta = [];
-  tables.forEach((tbl, idx) => {
-    const headers = Array.isArray(tbl?.headers) && tbl.headers.length ? tbl.headers : ['Column_1'];
-    const rawRows = Array.isArray(tbl?.rows) ? tbl.rows : [];
-    const tblName = makeUniqueName(sanitizeName(`Data_${idx + 1}_${tbl?.title || ''}`, `Data_${idx + 1}`, 36), usedTableNames);
-    tableNames.push(tblName);
-
-    const cols = inferColumnMeta(headers, rawRows);
-    const normalizedRows = rawRows.map((r) => cols.map((_, cIdx) => r?.[cIdx] ?? ''));
-
-    files[`definition/tables/${tblName}.tmdl`] = buildTableTmdl({
-      tableName: tblName,
-      columns: cols,
-      measures: [{ name: `Table_${idx + 1}_RowCount`, expression: `COUNTROWS('${tblName}')`, formatString: '#,0' }],
-      rows: normalizedRows,
+  profiledTables.forEach((pt, idx) => {
+    tableNames.push(pt.tableName);
+    const tblMeasures = measuresByTable.get(pt.tableName) || [];
+    files[`definition/tables/${pt.tableName}.tmdl`] = buildTableTmdl({
+      tableName: pt.tableName,
+      columns: pt.columns,
+      measures: tblMeasures,
+      rows: pt.rows,
     });
-
     tableMeta.push({
       index: idx,
-      title: String(tbl?.title || `Table ${idx + 1}`),
-      tableName: tblName,
-      columns: cols,
+      title: pt.displayTitle,
+      tableName: pt.tableName,
+      columns: pt.columns,
+      rowCount: pt.rowCount,
+      cleaningLog: pt.cleaningLog,
+      powerQueryM: pt.powerQueryM,
     });
   });
+
+  if (dimCalendar) {
+    tableNames.push(dimCalendar.tableName);
+    files[`definition/tables/${dimCalendar.tableName}.tmdl`] = buildTableTmdl({
+      tableName: dimCalendar.tableName,
+      columns: dimCalendar.columns,
+      measures: [],
+      rows: dimCalendar.rows,
+    });
+  }
+
+  const relationshipsTmdl = buildRelationshipsTmdl(relationships);
+  if (relationshipsTmdl) {
+    files['definition/relationships.tmdl'] = relationshipsTmdl;
+  }
 
   // Ensure non-empty model even for empty dashboards
   if (tableNames.length === 0) {
@@ -385,7 +333,17 @@ function buildSemanticModel(dashboard) {
 
   return {
     files,
-    modelMeta: { title, tableNames, kpiMeta, chartMeta, tableMeta },
+    modelMeta: {
+      title,
+      tableNames,
+      kpiMeta,
+      chartMeta,
+      tableMeta,
+      dimCalendar: dimCalendar ? { tableName: dimCalendar.tableName, rowCount: dimCalendar.rowCount } : null,
+      relationships,
+      synthesizedMeasures: allMeasures,
+      profilingSummary,
+    },
   };
 }
 
@@ -394,5 +352,4 @@ module.exports = {
   sanitizeName,
   escapeDaxString,
   toNumericValue,
-  inferColumnMeta,
 };
