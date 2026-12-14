@@ -5,9 +5,9 @@ const JSZip = require('jszip');
 const { CUSTOM_VISUAL_GUID, VISUAL_MAPPINGS, resolvePowerBiVisual } = require('../services/powerbi/visualRegistry');
 const { buildSemanticModel, escapeDaxString, toNumericValue } = require('../services/powerbi/tmdlBuilder');
 const { buildPowerBiProject, exportPowerBiProjectBuffer, getStandalonePbiviz, previewPowerBiPipeline } = require('../services/powerbi/pbipPackager');
-const { parseDateLike, profileDashboardTables } = require('../services/powerbi/dataProfiler');
+const { parseDateLike, profileDashboardTables, applyCustomCleaningRules } = require('../services/powerbi/dataProfiler');
 const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('../services/powerbi/relationshipDetector');
-const { validateAiMeasure } = require('../services/powerbi/aiPipelineEnhancer');
+const { validateAiMeasure, validateCleaningRules } = require('../services/powerbi/aiPipelineEnhancer');
 const { formatDaxCell } = require('../services/powerbi/tmdlBuilderHelpers');
 
 const SAMPLE_DASHBOARD = {
@@ -373,5 +373,133 @@ describe('Power BI Adversarial Scale, Format & Graph Stress Tests', () => {
       assert.ok(vj.position.x >= 0 && vj.position.x + vj.position.width <= 1280, `Horizontal out-of-bounds in ${vp}`);
       assert.ok(vj.position.y >= 0 && vj.position.y + vj.position.height <= 720, `Vertical out-of-bounds in ${vp}`);
     }
+  });
+});
+
+describe('Power BI User Customization & Custom Cleaning Engine', () => {
+  it('validates custom cleaning rules strictly against known schema and safe operators', () => {
+    const schemaMap = new Map([
+      ['Sales_Data', new Set(['OrderDate', 'Region', 'Revenue', 'Status'])],
+    ]);
+
+    const validated = validateCleaningRules(
+      {
+        renameColumns: [
+          { tableName: 'Sales_Data', fromColumn: 'Revenue', toColumn: 'Net_Revenue' },
+          { tableName: 'Unknown_Table', fromColumn: 'Revenue', toColumn: 'Bad' },
+          { tableName: 'Sales_Data', fromColumn: 'Revenue', toColumn: '   ' },
+        ],
+        fillNulls: [
+          { tableName: 'Sales_Data', column: 'Region', value: 'Unassigned' },
+          { tableName: 'Sales_Data', column: 'GhostCol', value: 'X' },
+        ],
+        filterRows: [
+          { tableName: 'Sales_Data', column: 'Status', operator: 'not_equals', value: 'Cancelled' },
+          { tableName: 'Sales_Data', column: 'Status', operator: 'eval_js', value: '1=1' },
+        ],
+        roundDecimals: [
+          { tableName: 'Sales_Data', column: 'Revenue', decimals: 99 },
+        ],
+      },
+      schemaMap
+    );
+
+    assert.equal(validated.renameColumns.length, 1);
+    assert.equal(validated.renameColumns[0].toColumn, 'Net_Revenue');
+    assert.equal(validated.fillNulls.length, 1);
+    assert.equal(validated.fillNulls[0].value, 'Unassigned');
+    assert.equal(validated.filterRows.length, 1);
+    assert.equal(validated.filterRows[0].operator, 'not_equals');
+    assert.equal(validated.roundDecimals.length, 1);
+    assert.equal(validated.roundDecimals[0].decimals, 6);
+  });
+
+  it('applies custom fillNulls, roundDecimals, filterRows, and renameColumns cleanly into PBIP TMDL', () => {
+    const dash = {
+      title: 'Custom Transform Test',
+      kpis: [{ label: 'Total', value: '$100', trend: 'up' }],
+      charts: [],
+      tables: [
+        {
+          title: 'Sales Data',
+          headers: ['OrderDate', 'Region', 'Revenue', 'Status'],
+          rows: [
+            ['2025-01-15', null, 123.4567, 'Completed'],
+            ['2025-02-10', 'EMEA', 456.7891, 'Cancelled'],
+            ['2025-03-05', 'APAC', 789.1234, 'Completed'],
+          ],
+        },
+      ],
+    };
+
+    const customCleaningRules = {
+      fillNulls: [{ tableName: 'Sales_Data', column: 'Region', value: 'Unknown' }],
+      roundDecimals: [{ tableName: 'Sales_Data', column: 'Revenue', decimals: 2 }],
+      filterRows: [{ tableName: 'Sales_Data', column: 'Status', operator: 'not_equals', value: 'Cancelled' }],
+      renameColumns: [{ tableName: 'Sales_Data', fromColumn: 'Revenue', toColumn: 'Net_Revenue' }],
+    };
+
+    const { profiledTables: profiled } = profileDashboardTables(dash, {}, customCleaningRules);
+    assert.equal(profiled.length, 1);
+    assert.equal(applyCustomCleaningRules(profiled, {}), profiled);
+    const tbl = profiled[0];
+    assert.equal(tbl.rowCount, 2);
+    const revCol = tbl.columns.find((c) => c.colName === 'Net_Revenue');
+    const regCol = tbl.columns.find((c) => c.colName === 'Region');
+    assert.ok(revCol);
+    assert.equal(regCol.nullCount, 0);
+    assert.equal(tbl.rows[0][1], 'Unknown');
+    assert.equal(tbl.rows[0][2], 123.46);
+    assert.ok(tbl.cleaningLog.some((msg) => msg.includes('Custom rule:')));
+
+    const built = buildPowerBiProject({
+      dashboard: dash,
+      mode: 'hybrid',
+      pipelineConfig: { customCleaningRules, generateCalendar: true },
+    });
+    const salesTmdlKey = Object.keys(built.projectFiles).find((p) => p.endsWith('tables/Sales_Data.tmdl'));
+    const salesTmdl = built.projectFiles[salesTmdlKey];
+    assert.ok(salesTmdl.includes('column Net_Revenue'));
+    assert.ok(salesTmdl.includes('123.46'));
+    assert.ok(!salesTmdl.includes('Cancelled'));
+    assert.ok(!/partition Sales_Data = calculated[\s\S]*\r?\n\s*ROW\(/.test(salesTmdl));
+  });
+
+  it('retains customCleaningRules in previewPowerBiPipeline alongside automated Dim_Calendar and DAX', async () => {
+    const customCleaningRules = {
+      renameColumns: [{ tableName: 'Monthly_Sales', fromColumn: 'Profit', toColumn: 'Net_Profit' }],
+      fillNulls: [],
+      filterRows: [{ tableName: 'Monthly_Sales', column: 'Region', operator: 'not_equals', value: 'Test' }],
+      roundDecimals: [],
+    };
+    const dash = {
+      title: 'Pipeline Preview Retention Test',
+      kpis: [{ label: 'Rev', value: '$500', trend: 'up' }],
+      charts: [],
+      tables: [
+        {
+          title: 'Monthly Sales',
+          headers: ['OrderDate', 'Region', 'Revenue', 'Profit'],
+          rows: [
+            ['2025-01-01', 'NA', 1000, 200],
+            ['2025-02-01', 'Test', 50, 5],
+            ['2025-03-01', 'EMEA', 1500, 350],
+          ],
+        },
+      ],
+    };
+
+    const preview = await previewPowerBiPipeline({
+      dashboard: dash,
+      pipelineConfig: { customCleaningRules, generateCalendar: true },
+      useAI: false,
+      aiStage: 'clean',
+    });
+
+    assert.equal(preview.tables[0].rowCount, 2);
+    assert.ok(preview.tables[0].columns.some((c) => c.colName === 'Net_Profit'));
+    assert.ok(preview.dimCalendar && preview.dimCalendar.rowCount > 0);
+    assert.ok(preview.measures.length > 0);
+    assert.deepEqual(preview.resolvedPipelineConfig.customCleaningRules, customCleaningRules);
   });
 });

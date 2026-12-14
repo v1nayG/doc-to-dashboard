@@ -156,7 +156,15 @@ const previewPowerBi = async (req, res) => {
         if (resolved.error) return res.status(resolved.errorStatus).json({ error: resolved.error });
         const pipelineConfig = req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {};
         const useAI = req.body?.useAI === true;
-        const preview = await previewPowerBiPipeline({ dashboard: resolved.dashboard, pipelineConfig, useAI });
+        const aiStage = ['all', 'clean', 'relationships', 'dax'].includes(req.body?.aiStage) ? req.body.aiStage : 'all';
+        const stagePrompts = req.body?.stagePrompts && typeof req.body.stagePrompts === 'object' ? req.body.stagePrompts : {};
+        const preview = await previewPowerBiPipeline({
+            dashboard: resolved.dashboard,
+            pipelineConfig,
+            useAI,
+            aiStage,
+            stagePrompts,
+        });
         return res.json(preview);
     } catch (error) {
         console.error('Power BI pipeline preview failed:', error.message);

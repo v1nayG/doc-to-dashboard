@@ -208,9 +208,13 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
     });
   });
 
-  // 3. Stage 1: Profile & Clean Data_* tables
+  // 3. Stage 1: Profile & Clean Data_* tables (+ optional user custom cleaning rules)
   const cleaningOptions = pipelineConfig.cleaningOptions || {};
-  const { profiledTables, summary: profilingSummary } = profileDashboardTables(dashboard, cleaningOptions);
+  const { profiledTables, summary: profilingSummary } = profileDashboardTables(
+    dashboard,
+    cleaningOptions,
+    pipelineConfig.customCleaningRules || null
+  );
   profiledTables.forEach((pt) => usedTableNames.add(pt.tableName.toLowerCase()));
 
   // 4. Stage 2: Dim_Calendar + Relationships

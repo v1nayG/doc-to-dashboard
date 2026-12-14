@@ -1,11 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { motion } from 'framer-motion'
-import { Check, Copy, Database, GitBranch, Sigma, Sparkles, X } from 'lucide-react'
+import { Check, Copy, Database, GitBranch, RotateCcw, Sigma, Sparkles, X } from 'lucide-react'
 import { BsBarChartFill } from 'react-icons/bs'
 import { ThinkingOrb } from 'thinking-orbs'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+
+const EMPTY_CLEANING_RULES = {
+  renameColumns: [],
+  fillNulls: [],
+  filterRows: [],
+  roundDecimals: [],
+}
+
+const EMPTY_AI_EXTRAS = {
+  customCleaningRules: EMPTY_CLEANING_RULES,
+  aiSuggestedLinks: [],
+  aiMeasures: [],
+}
+
+function countCustomCleaningRules(rules = EMPTY_CLEANING_RULES) {
+  return (
+    (rules.renameColumns?.length || 0) +
+    (rules.fillNulls?.length || 0) +
+    (rules.filterRows?.length || 0) +
+    (rules.roundDecimals?.length || 0)
+  )
+}
 
 export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
   const [activeTab, setActiveTab] = useState('clean')
@@ -24,9 +46,16 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
   })
   const [generateCalendar, setGenerateCalendar] = useState(true)
   const [disabledRelationships, setDisabledRelationships] = useState([])
-  const [aiExtras, setAiExtras] = useState({ aiSuggestedLinks: [], aiMeasures: [] })
+  const [aiExtras, setAiExtras] = useState(EMPTY_AI_EXTRAS)
+  const [stagePrompts, setStagePrompts] = useState({ clean: '', relationships: '', dax: '' })
   const reqSeqRef = useRef(0)
   const abortRef = useRef(null)
+
+  const activeCustomCleaningCount = countCustomCleaningRules(aiExtras.customCleaningRules)
+  const hasAiRules =
+    activeCustomCleaningCount > 0 ||
+    aiExtras.aiSuggestedLinks.length > 0 ||
+    aiExtras.aiMeasures.length > 0
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -39,11 +68,12 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
     }
   }, [onClose])
 
-  const fetchPreview = async ({ useAI = false } = {}) => {
+  const fetchPreview = async ({ useAI = false, aiStage = 'all', customExtras = null } = {}) => {
     const seq = ++reqSeqRef.current
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    const extrasToSend = customExtras || aiExtras
 
     if (useAI) setAiLoading(true)
     else setLoading(true)
@@ -56,18 +86,22 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
       const res = await axios.post(`${API_BASE}/insights/export/powerbi/preview`, {
         ...targetPayload,
         useAI,
+        aiStage,
+        stagePrompts: useAI ? stagePrompts : undefined,
         pipelineConfig: {
           cleaningOptions,
           generateCalendar,
           disabledRelationships,
-          aiSuggestedLinks: useAI ? [] : aiExtras.aiSuggestedLinks,
-          aiMeasures: useAI ? [] : aiExtras.aiMeasures,
+          customCleaningRules: extrasToSend.customCleaningRules,
+          aiSuggestedLinks: extrasToSend.aiSuggestedLinks,
+          aiMeasures: extrasToSend.aiMeasures,
         },
       }, { signal: controller.signal })
       if (seq !== reqSeqRef.current) return
       setPreview(res.data)
       if (useAI && res.data?.resolvedPipelineConfig) {
         setAiExtras({
+          customCleaningRules: res.data.resolvedPipelineConfig.customCleaningRules || EMPTY_CLEANING_RULES,
           aiSuggestedLinks: res.data.resolvedPipelineConfig.aiSuggestedLinks || [],
           aiMeasures: res.data.resolvedPipelineConfig.aiMeasures || [],
         })
@@ -103,6 +137,18 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
     setTimeout(() => setCopiedKey(null), 1500)
   }
 
+  const resetAiCustomizations = () => {
+    setAiExtras(EMPTY_AI_EXTRAS)
+    setStagePrompts({ clean: '', relationships: '', dax: '' })
+    fetchPreview({ useAI: false, customExtras: EMPTY_AI_EXTRAS })
+  }
+
+  const handleStagePromptSubmit = (stage) => {
+    if (aiLoading || loading) return
+    if (stage === 'clean' && !stagePrompts.clean.trim()) return
+    fetchPreview({ useAI: true, aiStage: stage })
+  }
+
   const handleConfirmExport = () => {
     const cfg = preview?.resolvedPipelineConfig || {
       cleaningOptions,
@@ -132,15 +178,27 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {hasAiRules && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={aiLoading || loading}
+                onClick={resetAiCustomizations}
+                title="Clear custom AI rules and revert to automated defaults"
+              >
+                <RotateCcw size={13} />
+                Reset AI Rules
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost"
               disabled={aiLoading || loading}
-              onClick={() => fetchPreview({ useAI: true })}
-              title="Use AI to suggest semantic column links and custom DAX measures"
+              onClick={() => fetchPreview({ useAI: true, aiStage: 'all' })}
+              title="Run AI across cleaning, relationships, and DAX (uses any optional stage prompts)"
             >
               {aiLoading ? <ThinkingOrb state="thinking" size={16} theme="auto" /> : <Sparkles size={14} />}
-              {aiLoading ? 'Analyzing…' : preview?.ai?.used ? 'Refresh AI Suggestions' : 'Enhance with AI'}
+              {aiLoading ? 'Analyzing…' : preview?.ai?.used ? 'Refresh AI' : 'Enhance with AI'}
             </button>
             <button type="button" className="chart-expand-btn" onClick={onClose} aria-label="Close">
               <X size={15} />
@@ -221,6 +279,35 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
                     </label>
                   </div>
 
+                  <div className="pbi-prompt-bar">
+                    <input
+                      type="text"
+                      className="pbi-prompt-input"
+                      placeholder="Optional cleaning prompt (e.g. Fill null Revenue with 0, rename Col1 to Month, filter Status != Cancelled)"
+                      value={stagePrompts.clean}
+                      disabled={aiLoading || loading}
+                      onChange={(e) => setStagePrompts((p) => ({ ...p, clean: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          handleStagePromptSubmit('clean')
+                        }
+                      }}
+                    />
+                    {activeCustomCleaningCount > 0 && (
+                      <span className="pbi-prompt-badge">{activeCustomCleaningCount} custom rule{activeCustomCleaningCount > 1 ? 's' : ''}</span>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-ghost pbi-prompt-btn"
+                      disabled={aiLoading || loading || !stagePrompts.clean.trim()}
+                      onClick={() => handleStagePromptSubmit('clean')}
+                    >
+                      <Sparkles size={13} />
+                      <span>Apply Rule</span>
+                    </button>
+                  </div>
+
                   {preview.tables.length === 0 ? (
                     <div className="pbi-empty-note">
                       No data tables were extracted in this document — charts and KPIs will still export into Power BI.
@@ -266,6 +353,31 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
 
               {activeTab === 'relationships' && (
                 <div className="pbi-tab-pane">
+                  <div className="pbi-prompt-bar">
+                    <input
+                      type="text"
+                      className="pbi-prompt-input"
+                      placeholder="Optional relationship prompt (e.g. Link Sales[CustCode] to Customers[CustomerID], or leave blank to auto-discover)"
+                      value={stagePrompts.relationships}
+                      disabled={aiLoading || loading}
+                      onChange={(e) => setStagePrompts((p) => ({ ...p, relationships: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          handleStagePromptSubmit('relationships')
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost pbi-prompt-btn"
+                      disabled={aiLoading || loading}
+                      onClick={() => handleStagePromptSubmit('relationships')}
+                    >
+                      <Sparkles size={13} />
+                      <span>Link with AI</span>
+                    </button>
+                  </div>
                   {preview.dimCalendar && (
                     <div className="pbi-calendar-banner">
                       <strong>{preview.dimCalendar.tableName}</strong> generated automatically ({preview.dimCalendar.rowCount} date rows) for time-intelligence linking.
@@ -297,6 +409,31 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
 
               {activeTab === 'dax' && (
                 <div className="pbi-tab-pane">
+                  <div className="pbi-prompt-bar">
+                    <input
+                      type="text"
+                      className="pbi-prompt-input"
+                      placeholder="Optional DAX prompt (e.g. Add Gross Margin % and YoY Growth %, or leave blank for auto-measures)"
+                      value={stagePrompts.dax}
+                      disabled={aiLoading || loading}
+                      onChange={(e) => setStagePrompts((p) => ({ ...p, dax: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          handleStagePromptSubmit('dax')
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost pbi-prompt-btn"
+                      disabled={aiLoading || loading}
+                      onClick={() => handleStagePromptSubmit('dax')}
+                    >
+                      <Sparkles size={13} />
+                      <span>Generate DAX</span>
+                    </button>
+                  </div>
                   {preview.measures.length === 0 ? (
                     <div className="pbi-empty-note">
                       KPI &amp; Chart DAX measures are included automatically; no extra table measures were synthesized.

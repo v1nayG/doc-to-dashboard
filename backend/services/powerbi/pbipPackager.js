@@ -69,27 +69,63 @@ function buildOpenInstructions({ projectSlug, modelMeta, reportSummary, mode }) 
     .join('\n');
 }
 
+function mergeCleaningRules(base = {}, incoming = {}) {
+  const list = (key) => [
+    ...(Array.isArray(base?.[key]) ? base[key] : []),
+    ...(Array.isArray(incoming?.[key]) ? incoming[key] : []),
+  ];
+  return {
+    renameColumns: list('renameColumns'),
+    fillNulls: list('fillNulls'),
+    filterRows: list('filterRows'),
+    roundDecimals: list('roundDecimals'),
+  };
+}
+
 /**
- * Runs Stages 1-3 (with optional AI semantic enrichment) and returns a compact
- * preview payload for the interactive Power BI Pipeline Studio modal.
+ * Runs Stages 1-3 (with optional AI semantic enrichment and per-stage user prompts)
+ * and builds a compact preview payload for Power BI Pipeline Studio.
  */
-async function previewPowerBiPipeline({ dashboard, pipelineConfig = {}, useAI = false }) {
+async function previewPowerBiPipeline({
+  dashboard,
+  pipelineConfig = {},
+  useAI = false,
+  aiStage = 'all',
+  stagePrompts = {},
+}) {
   if (!dashboard || typeof dashboard !== 'object') {
     throw new Error('Dashboard payload is required for Power BI pipeline preview');
   }
 
-  let aiSuggestions = { suggestedLinks: [], customMeasures: [], aiUsed: false };
+  let aiSuggestions = {
+    customCleaningRules: null,
+    suggestedLinks: [],
+    customMeasures: [],
+    aiUsed: false,
+  };
   if (useAI) {
-    const { profiledTables } = profileDashboardTables(dashboard, pipelineConfig.cleaningOptions || {});
+    const { profiledTables } = profileDashboardTables(
+      dashboard,
+      pipelineConfig.cleaningOptions || {},
+      pipelineConfig.customCleaningRules || null
+    );
     aiSuggestions = await enhancePipelineWithAI({
       title: dashboard.title || 'DocDash Report',
       profiledTables,
       charts: dashboard.charts || [],
+      aiStage,
+      stagePrompts,
     });
   }
 
+  const mergedCleaningRules = mergeCleaningRules(
+    pipelineConfig.customCleaningRules,
+    aiSuggestions.customCleaningRules
+  );
+
   const mergedConfig = {
     ...pipelineConfig,
+    customCleaningRules: mergedCleaningRules,
     aiSuggestedLinks: [
       ...(Array.isArray(pipelineConfig.aiSuggestedLinks) ? pipelineConfig.aiSuggestedLinks : []),
       ...aiSuggestions.suggestedLinks,
@@ -125,6 +161,7 @@ async function previewPowerBiPipeline({ dashboard, pipelineConfig = {}, useAI = 
     measures: modelMeta.synthesizedMeasures,
     ai: {
       used: aiSuggestions.aiUsed,
+      stage: aiStage,
       provider: aiSuggestions.provider || null,
       model: aiSuggestions.model || null,
       suggestedLinksCount: aiSuggestions.suggestedLinks.length,

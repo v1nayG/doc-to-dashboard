@@ -294,10 +294,146 @@ function profileAndCleanTable({ rawTitle, headers, rows, tablePrefix, usedTableN
   };
 }
 
+function matchesRowFilter(cellVal, operator, targetVal, isNumericCol) {
+  const sCell = String(cellVal ?? '').trim();
+  const sTarget = String(targetVal ?? '').trim();
+  if (operator === 'not_empty') return sCell !== '';
+  if (operator === 'equals') return sCell.toLowerCase() === sTarget.toLowerCase();
+  if (operator === 'not_equals') return sCell.toLowerCase() !== sTarget.toLowerCase();
+  if (operator === 'contains') return sCell.toLowerCase().includes(sTarget.toLowerCase());
+  if (operator === 'not_contains') return !sCell.toLowerCase().includes(sTarget.toLowerCase());
+
+  if (isNumericCol || ['gt', 'lt', 'gte', 'lte'].includes(operator)) {
+    const nCell = toNumericValue(cellVal);
+    const nTarget = toNumericValue(targetVal);
+    if (nCell === null || nTarget === null) return false;
+    if (operator === 'gt') return nCell > nTarget;
+    if (operator === 'lt') return nCell < nTarget;
+    if (operator === 'gte') return nCell >= nTarget;
+    if (operator === 'lte') return nCell <= nTarget;
+  }
+  return true;
+}
+
 /**
- * Profiles and cleans all extracted tables in a dashboard payload.
+ * Safely applies structured user-specified / AI-compiled cleaning rules deterministically:
+ * - renameColumns: [{ tableName, fromColumn, toColumn }]
+ * - fillNulls: [{ tableName, column, value }]
+ * - filterRows: [{ tableName, column, operator, value }]
+ * - roundDecimals: [{ tableName, column, decimals }]
+ * Re-profiles affected tables so column types, counts, and Power Query M stay consistent.
  */
-function profileDashboardTables(dashboard, options = {}) {
+function applyCustomCleaningRules(profiledTables, customRules = {}, options = {}) {
+  const renameColumns = Array.isArray(customRules?.renameColumns) ? customRules.renameColumns : [];
+  const fillNulls = Array.isArray(customRules?.fillNulls) ? customRules.fillNulls : [];
+  const filterRows = Array.isArray(customRules?.filterRows) ? customRules.filterRows : [];
+  const roundDecimals = Array.isArray(customRules?.roundDecimals) ? customRules.roundDecimals : [];
+
+  if (!renameColumns.length && !fillNulls.length && !filterRows.length && !roundDecimals.length) {
+    return profiledTables;
+  }
+
+  return profiledTables.map((tbl) => {
+    const nextCols = tbl.columns.map((c) => ({ ...c }));
+    let nextRows = tbl.rows.map((r) => [...r]);
+    const extraLog = [];
+
+    const findColIdx = (colNameOrLabel) => {
+      const target = String(colNameOrLabel || '').trim().toLowerCase();
+      return nextCols.findIndex(
+        (c) => c.colName.toLowerCase() === target || c.displayLabel.toLowerCase() === target
+      );
+    };
+
+    const forThisTable = (list) =>
+      list.filter((item) => !item?.tableName || String(item.tableName).toLowerCase() === tbl.tableName.toLowerCase());
+
+    // 1. Fill nulls / blanks
+    for (const rule of forThisTable(fillNulls)) {
+      const idx = findColIdx(rule.column);
+      if (idx < 0 || rule.value === undefined || rule.value === null) continue;
+      let filled = 0;
+      nextRows.forEach((r) => {
+        if (r[idx] === '' || r[idx] === null || r[idx] === undefined) {
+          r[idx] = rule.value;
+          filled += 1;
+        }
+      });
+      if (filled > 0) extraLog.push(`Custom rule: filled ${filled} blank cell(s) in '${nextCols[idx].colName}'`);
+    }
+
+    // 2. Round numeric decimals
+    for (const rule of forThisTable(roundDecimals)) {
+      const idx = findColIdx(rule.column);
+      const dec = Math.min(6, Math.max(0, Number.parseInt(rule.decimals, 10) || 0));
+      if (idx < 0 || !nextCols[idx].isNumeric) continue;
+      let rounded = 0;
+      nextRows.forEach((r) => {
+        const n = toNumericValue(r[idx]);
+        if (n !== null) {
+          r[idx] = Number(n.toFixed(dec));
+          rounded += 1;
+        }
+      });
+      if (rounded > 0) extraLog.push(`Custom rule: rounded '${nextCols[idx].colName}' to ${dec} decimal(s)`);
+    }
+
+    // 3. Filter rows (keep rows matching condition)
+    for (const rule of forThisTable(filterRows)) {
+      const idx = findColIdx(rule.column);
+      const validOps = new Set(['equals', 'not_equals', 'contains', 'not_contains', 'gt', 'lt', 'gte', 'lte', 'not_empty']);
+      if (idx < 0 || !validOps.has(rule.operator)) continue;
+      const before = nextRows.length;
+      nextRows = nextRows.filter((r) => matchesRowFilter(r[idx], rule.operator, rule.value, nextCols[idx].isNumeric));
+      const removed = before - nextRows.length;
+      if (removed > 0) extraLog.push(`Custom rule: filtered out ${removed} row(s) on '${nextCols[idx].colName}'`);
+    }
+
+    // 4. Rename columns cleanly
+    const usedColSet = new Set(nextCols.map((c) => c.colName.toLowerCase()));
+    for (const rule of forThisTable(renameColumns)) {
+      const idx = findColIdx(rule.fromColumn);
+      if (idx < 0 || !rule.toColumn) continue;
+      const oldName = nextCols[idx].colName;
+      usedColSet.delete(oldName.toLowerCase());
+      const newSafe = makeUniqueName(sanitizeName(rule.toColumn, oldName, 32), usedColSet);
+      nextCols[idx].colName = newSafe;
+      nextCols[idx].displayLabel = String(rule.toColumn).trim() || newSafe;
+      extraLog.push(`Custom rule: renamed '${oldName}' -> '${newSafe}'`);
+    }
+
+    if (extraLog.length === 0) return tbl;
+
+    // Recompute column stats cleanly after transforms
+    nextCols.forEach((col, cIdx) => {
+      const vals = nextRows.map((r) => r[cIdx]);
+      const nonEmpty = vals.filter((v) => v !== '' && v !== null && v !== undefined);
+      const uniqueVals = new Set(nonEmpty.map((v) => String(v).trim()));
+      col.nullCount = vals.length - nonEmpty.length;
+      col.uniqueCount = uniqueVals.size;
+      col.isKeyCandidate = !col.isNumeric && nonEmpty.length > 0 && uniqueVals.size >= 2 && uniqueVals.size === nonEmpty.length;
+      col.sampleValues = [...uniqueVals].slice(0, 5);
+    });
+
+    return {
+      ...tbl,
+      columns: nextCols,
+      rows: nextRows,
+      rowCount: nextRows.length,
+      cleaningLog: [...tbl.cleaningLog, ...extraLog],
+      powerQueryM: buildPowerQueryM(tbl.tableName, nextCols, {
+        trimWhitespace: options.trimWhitespace !== false,
+        deduplicateRows: options.deduplicateRows !== false,
+      }),
+    };
+  });
+}
+
+/**
+ * Profiles and cleans all extracted tables in a dashboard payload, then applies
+ * any structured user/AI custom cleaning rules.
+ */
+function profileDashboardTables(dashboard, options = {}, customCleaningRules = null) {
   const tables = Array.isArray(dashboard?.tables) ? dashboard.tables : [];
   const usedTableNames = new Set();
 
@@ -312,7 +448,7 @@ function profileDashboardTables(dashboard, options = {}) {
     makeUniqueName(sanitizeName(`Chart_${idx + 1}_${c?.title || ''}`, `Chart_${idx + 1}`, 36), usedTableNames);
   });
 
-  const profiledTables = tables.map((tbl, idx) =>
+  let profiledTables = tables.map((tbl, idx) =>
     profileAndCleanTable({
       rawTitle: tbl?.title || `Table_${idx + 1}`,
       headers: tbl?.headers,
@@ -322,6 +458,10 @@ function profileDashboardTables(dashboard, options = {}) {
       options,
     })
   );
+
+  if (customCleaningRules) {
+    profiledTables = applyCustomCleaningRules(profiledTables, customCleaningRules, options);
+  }
 
   return {
     profiledTables,
@@ -338,5 +478,6 @@ module.exports = {
   parseDateLike,
   profileAndCleanTable,
   profileDashboardTables,
+  applyCustomCleaningRules,
   buildPowerQueryM,
 };

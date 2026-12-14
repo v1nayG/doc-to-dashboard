@@ -1443,6 +1443,49 @@ body {
   font-family: inherit;
   font-size: 0.76rem;
 }
+.pbi-prompt-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-well);
+}
+.pbi-prompt-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid transparent;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.pbi-prompt-input:focus {
+  border-color: var(--border-strong);
+}
+.pbi-prompt-input::placeholder {
+  color: var(--text-muted);
+}
+.pbi-prompt-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(242, 200, 17, 0.14);
+  color: #f2c811;
+  border: 1px solid rgba(242, 200, 17, 0.35);
+  white-space: nowrap;
+}
+.pbi-prompt-btn {
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
 
 /* ─── Section Labels ─────────────────────────────────────────────────── */
 .section-header-row {
