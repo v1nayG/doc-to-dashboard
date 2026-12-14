@@ -1,12 +1,16 @@
 const { generateWithFallback } = require('../aiProviders');
+const { sanitizeName } = require('./tmdlBuilderHelpers');
 
 function validateAiMeasure(measure, tableColumnMap) {
   if (!measure || typeof measure !== 'object') return false;
   const tbl = String(measure.tableName || '').trim();
   const expr = String(measure.expression || '').trim();
-  const name = String(measure.name || '').trim();
-  if (!tbl || !expr || !name || !tableColumnMap.has(tbl)) return false;
+  const rawName = String(measure.name || '').trim();
+  if (!tbl || !expr || !rawName || !tableColumnMap.has(tbl)) return false;
   if (expr.length > 350 || /[\r\n]/.test(expr)) return false;
+
+  const safeName = sanitizeName(rawName, 'AI_Metric', 34);
+  if (expr.includes(`[${rawName}]`) || expr.includes(`[${safeName}]`)) return false; // prevent self-reference cycles
 
   // Balanced parentheses check
   let depth = 0;

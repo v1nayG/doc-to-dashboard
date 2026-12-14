@@ -8,6 +8,7 @@ const { buildPowerBiProject, exportPowerBiProjectBuffer, getStandalonePbiviz, pr
 const { parseDateLike, profileDashboardTables } = require('../services/powerbi/dataProfiler');
 const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('../services/powerbi/relationshipDetector');
 const { validateAiMeasure } = require('../services/powerbi/aiPipelineEnhancer');
+const { formatDaxCell } = require('../services/powerbi/tmdlBuilderHelpers');
 
 const SAMPLE_DASHBOARD = {
   title: 'Q4 "Global" Revenue & Ops Review',
@@ -260,5 +261,117 @@ describe('Power BI End-to-End Pipeline (Profiling, Relationships, DAX)', () => {
       tableName: 'Data_1_Sales',
       expression: "SUM('Data_1_Sales'[NonExistentCol])",
     }, map), false);
+    assert.equal(validateAiMeasure({
+      name: 'SelfCycle',
+      tableName: 'Data_1_Sales',
+      expression: "SUM('Data_1_Sales'[Actual]) + [SelfCycle]",
+    }, map), false);
+    assert.equal(validateAiMeasure({
+      name: 'UnbalancedParens',
+      tableName: 'Data_1_Sales',
+      expression: "SUM('Data_1_Sales'[Actual]",
+    }, map), false);
+    assert.equal(validateAiMeasure({
+      name: 'MultilineInjection',
+      tableName: 'Data_1_Sales',
+      expression: "SUM('Data_1_Sales'[Actual])\n// hacked",
+    }, map), false);
+  });
+});
+
+describe('Power BI Adversarial Scale, Format & Graph Stress Tests', () => {
+  it('handles accounting negatives, scientific notation, phone numbers, zero-padded IDs, and nulls without silent coercion bugs', () => {
+    assert.equal(toNumericValue('($1,250.50)'), -1250.5);
+    assert.equal(toNumericValue('(45.2K)'), -45200);
+    assert.equal(toNumericValue('USD 1,200.75'), 1200.75);
+    assert.equal(toNumericValue('1.5e4'), 15000);
+    assert.equal(toNumericValue('123-456-7890'), null);
+    assert.equal(formatDaxCell('', 'INTEGER'), 'BLANK()');
+    assert.equal(formatDaxCell('', 'DATETIME'), 'BLANK()');
+    assert.equal(formatDaxCell(null, 'DOUBLE'), 'BLANK()');
+
+    assert.equal(parseDateLike('2025-12-31T10:30:00Z'), '2025-12-31');
+    assert.equal(parseDateLike('14-Mar-2025'), '2025-03-14');
+
+    const nastyDashboard = {
+      title: 'Edge Formats Check',
+      kpis: [{ label: 'Rev', value: '$1,500', unit: '' }],
+      charts: [],
+      tables: [
+        {
+          title: 'Mixed Messy Records',
+          headers: ['ZipCode', 'OrderDate', 'Phone', 'Revenue', 'Meta', '売上'],
+          rows: [
+            ['00412', '14-Mar-2025', '123-456-7890', '($1,250.50)', { a: 1 }, 'X'],
+            ['00991', 'N/A', '987-654-3210', '', ['k1', 'k2']], // intentionally shorter ragged row
+          ],
+        },
+      ],
+    };
+
+    const { profiledTables } = profileDashboardTables(nastyDashboard);
+    const tbl = profiledTables[0];
+    assert.equal(tbl.columns[0].daxType, 'STRING'); // ZipCode "00412" kept as string
+    assert.equal(tbl.columns[1].daxType, 'DATETIME'); // "14-Mar-2025" parsed; "N/A" normalized
+    assert.equal(tbl.columns[2].daxType, 'STRING'); // Phone preserved
+    assert.equal(tbl.columns[3].daxType, 'DOUBLE'); // "($1,250.50)" -> -1250.5
+    assert.equal(tbl.rows[0][4], '{"a":1}'); // No "[object Object]"
+    assert.equal(tbl.rows[1][4], 'k1, k2');
+    assert.match(tbl.columns[5].colName, /^Col_/); // Pure non-Latin header gets safe fallback
+  });
+
+  it('prevents ambiguous filter cycles, avoids Dim_Calendar collisions, and paginates multi-page overflow at scale', () => {
+    const bigRows = Array.from({ length: 3000 }, (_, i) => [
+      `2025-${String((i % 12) + 1).padStart(2, '0')}-01`,
+      i < 4 ? ['NA', 'EMEA', 'APAC', 'LATAM'][i] : `Reg_${i}`,
+      i * 10,
+    ]);
+
+    const scaleDashboard = {
+      title: 'Scale & Pagination Torture Test',
+      kpis: Array.from({ length: 10 }, (_, i) => ({ label: `Metric ${i + 1}`, value: `$${i + 1}0K`, trend: 'up' })),
+      charts: Array.from({ length: 7 }, (_, i) => ({
+        title: `Chart ${i + 1}`,
+        type: i % 2 === 0 ? 'waffle' : 'bar',
+        data: [{ label: 'A', value: 10 }, { label: 'B', value: 20 }],
+      })),
+      tables: [
+        { title: 'BigFact', headers: ['OrderDate', 'Region', 'Amount'], rows: bigRows },
+        { title: 'RegionDim', headers: ['OrderDate', 'Region', 'Owner'], rows: [['2025-01-01', 'NA', 'A'], ['2025-02-01', 'EMEA', 'B'], ['2025-03-01', 'APAC', 'C']] },
+        { title: 'Dim Calendar', headers: ['Note'], rows: [['Must not overwrite Dim_Calendar']] },
+        { title: 'Tbl 4', headers: ['K', 'V'], rows: [['a', 1]] },
+        { title: 'Tbl 5', headers: ['K', 'V'], rows: [['b', 2]] },
+        { title: 'Tbl 6', headers: ['K', 'V'], rows: [['c', 3]] },
+      ],
+    };
+
+    const t0 = Date.now();
+    const built = buildPowerBiProject({ dashboard: scaleDashboard, mode: 'hybrid' });
+    const elapsedMs = Date.now() - t0;
+
+    assert.ok(elapsedMs < 3000, `Expected fast build at 3k rows, took ${elapsedMs}ms`);
+    // Dim Calendar collision safely renamed to Dim_Calendar_2 while system Dim_Calendar exists
+    assert.ok(built.modelMeta.tableNames.includes('Dim_Calendar'));
+    assert.ok(built.modelMeta.tableNames.includes('Dim_Calendar_2'));
+
+    // Secondary edge between tables already bridged via Dim_Calendar must be marked isActive: false
+    const inactiveRels = built.modelMeta.relationships.filter((r) => r.isActive === false);
+    assert.ok(inactiveRels.length >= 1);
+    const relTmdl = built.projectFiles[Object.keys(built.projectFiles).find((p) => p.endsWith('relationships.tmdl'))];
+    assert.ok(relTmdl.includes('isActive: false'));
+
+    // Verify full pagination: Overview + Visuals 2 + Additional KPIs + Data Tables + Data Tables 2 = 5 pages
+    assert.equal(built.reportSummary.pagesCount, 5);
+    const pagesJsonPath = Object.keys(built.projectFiles).find((p) => p.endsWith('definition/pages/pages.json'));
+    const pagesMeta = JSON.parse(built.projectFiles[pagesJsonPath]);
+    assert.equal(pagesMeta.pageOrder.length, 5);
+
+    // Every single visual across all 5 pages must remain strictly within 1280x720 bounds
+    const visualPaths = Object.keys(built.projectFiles).filter((p) => p.endsWith('/visual.json'));
+    for (const vp of visualPaths) {
+      const vj = JSON.parse(built.projectFiles[vp]);
+      assert.ok(vj.position.x >= 0 && vj.position.x + vj.position.width <= 1280, `Horizontal out-of-bounds in ${vp}`);
+      assert.ok(vj.position.y >= 0 && vj.position.y + vj.position.height <= 720, `Vertical out-of-bounds in ${vp}`);
+    }
   });
 });

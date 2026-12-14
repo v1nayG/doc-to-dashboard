@@ -425,17 +425,44 @@ function buildPbirReport({ projectSlug, dashboard, modelMeta, mode = 'hybrid', c
     pages.push({ id: pgId, displayName: `Visuals ${pageIdx}`, visuals: pgVisuals });
   }
 
-  // Dedicated Data Tables page
-  if (tableMeta.length > 0) {
-    const tblPageId = makeHexId(`${projectSlug}-page-tables`);
+  // Overflow KPIs page (when > 6 KPIs exist in merged multi-doc dashboards)
+  if (kpiMeta.length > 6) {
+    const extraKpis = kpiMeta.slice(6);
+    const kpiPageId = makeHexId(`${projectSlug}-page-kpis`);
+    const kpiVisuals = [];
+    const cols = Math.min(4, extraKpis.length);
+    const rows = Math.ceil(extraKpis.length / cols);
+    const cardW = Math.floor((1248 - 12 * (cols - 1)) / cols);
+    const cardH = Math.min(160, Math.floor((688 - 12 * (rows - 1)) / rows));
+    extraKpis.forEach((kpi, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      kpiVisuals.push(
+        buildKpiCardVisual({
+          id: makeHexId(`${kpiPageId}-kpi-${idx}`),
+          x: 16 + col * (cardW + 12),
+          y: 16 + row * (cardH + 12),
+          z: idx + 1,
+          width: cardW,
+          height: cardH,
+          kpi,
+        })
+      );
+    });
+    pages.push({ id: kpiPageId, displayName: 'Additional KPIs', visuals: kpiVisuals });
+  }
+
+  // Dedicated Data Tables pages (paginate 4 tables per page so no table is dropped)
+  for (let offset = 0, tblPageNum = 1; offset < tableMeta.length; offset += 4, tblPageNum += 1) {
+    const tblPageId = makeHexId(`${projectSlug}-page-tables-${tblPageNum}`);
     const tblVisuals = [];
-    const perPage = tableMeta.slice(0, 4);
+    const perPage = tableMeta.slice(offset, offset + 4);
     const count = perPage.length;
     const tblH = Math.floor((688 - (count - 1) * 12) / count);
     perPage.forEach((tm, idx) => {
       tblVisuals.push(
         buildDataTableVisual({
-          id: makeHexId(`${tblPageId}-table-${idx}`),
+          id: makeHexId(`${tblPageId}-table-${offset + idx}`),
           x: 16,
           y: 16 + idx * (tblH + 12),
           z: idx + 1,
@@ -445,7 +472,11 @@ function buildPbirReport({ projectSlug, dashboard, modelMeta, mode = 'hybrid', c
         })
       );
     });
-    pages.push({ id: tblPageId, displayName: 'Data Tables', visuals: tblVisuals });
+    pages.push({
+      id: tblPageId,
+      displayName: tblPageNum === 1 ? 'Data Tables' : `Data Tables ${tblPageNum}`,
+      visuals: tblVisuals,
+    });
   }
 
   // Emit Report files

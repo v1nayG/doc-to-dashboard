@@ -4,6 +4,7 @@ const {
   makeUniqueName,
   escapeDaxString,
   toNumericValue,
+  inferUnitFromDisplay,
   formatDaxCell,
 } = require('./tmdlBuilderHelpers');
 const { profileDashboardTables } = require('./dataProfiler');
@@ -110,7 +111,7 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
       const rawDisplay = String(kpi?.value ?? '0');
       const numeric = toNumericValue(rawDisplay);
       const isNumeric = numeric !== null;
-      const unit = String(kpi?.unit || '').trim();
+      const unit = String(kpi?.unit || '').trim() || inferUnitFromDisplay(rawDisplay);
       const trend = String(kpi?.trend || 'neutral').trim();
 
       kpiRows.push([sortOrder, uniqueLabel, rawDisplay, isNumeric ? numeric : 0, unit, trend]);

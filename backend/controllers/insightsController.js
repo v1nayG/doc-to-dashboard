@@ -98,25 +98,29 @@ const usage = async (req, res) => {
     }
 };
 
+const resolveOwnedDashboard = async (req) => {
+    const documentId = req.body?.documentId;
+    if (req.body?.dashboard && typeof req.body.dashboard === 'object') {
+        return { dashboard: req.body.dashboard };
+    }
+    if (documentId) {
+        if (!mongoose.Types.ObjectId.isValid(String(documentId))) {
+            return { errorStatus: 400, error: 'Invalid documentId.' };
+        }
+        const doc = await Document.findOne({ _id: documentId, user: req.user._id }).select('fileName dashboardData');
+        if (!doc || !doc.dashboardData) {
+            return { errorStatus: 404, error: 'Document dashboard not found.' };
+        }
+        return { dashboard: doc.dashboardData };
+    }
+    return { errorStatus: 400, error: 'Dashboard payload or documentId is required.' };
+};
+
 const exportPowerBi = async (req, res) => {
     try {
-        let dashboard = req.body?.dashboard;
-        const documentId = req.body?.documentId;
-
-        if (!dashboard && documentId) {
-            if (!mongoose.Types.ObjectId.isValid(String(documentId))) {
-                return res.status(400).json({ error: 'Invalid documentId.' });
-            }
-            const doc = await Document.findOne({ _id: documentId, user: req.user._id }).select('fileName dashboardData');
-            if (!doc || !doc.dashboardData) {
-                return res.status(404).json({ error: 'Document dashboard not found.' });
-            }
-            dashboard = doc.dashboardData;
-        }
-
-        if (!dashboard || typeof dashboard !== 'object') {
-            return res.status(400).json({ error: 'Dashboard payload is required.' });
-        }
+        const resolved = await resolveOwnedDashboard(req);
+        if (resolved.error) return res.status(resolved.errorStatus).json({ error: resolved.error });
+        const dashboard = resolved.dashboard;
 
         const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'hybrid';
         const chartTypes = req.body?.chartTypes && typeof req.body.chartTypes === 'object' ? req.body.chartTypes : {};
@@ -148,13 +152,11 @@ const exportPowerBiCustomVisual = async (req, res) => {
 
 const previewPowerBi = async (req, res) => {
     try {
-        const dashboard = req.body?.dashboard;
-        if (!dashboard || typeof dashboard !== 'object') {
-            return res.status(400).json({ error: 'Dashboard payload is required.' });
-        }
+        const resolved = await resolveOwnedDashboard(req);
+        if (resolved.error) return res.status(resolved.errorStatus).json({ error: resolved.error });
         const pipelineConfig = req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {};
         const useAI = req.body?.useAI === true;
-        const preview = await previewPowerBiPipeline({ dashboard, pipelineConfig, useAI });
+        const preview = await previewPowerBiPipeline({ dashboard: resolved.dashboard, pipelineConfig, useAI });
         return res.json(preview);
     } catch (error) {
         console.error('Power BI pipeline preview failed:', error.message);

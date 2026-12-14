@@ -83,12 +83,38 @@ function buildDimCalendar(profiledTables) {
   };
 }
 
+function isReachable(adj, start, target) {
+  if (start === target) return true;
+  const visited = new Set([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (const nxt of adj.get(cur) || []) {
+      if (nxt === target) return true;
+      if (!visited.has(nxt)) {
+        visited.add(nxt);
+        queue.push(nxt);
+      }
+    }
+  }
+  return false;
+}
+
+function addActiveEdge(adj, a, b) {
+  if (!adj.has(a)) adj.set(a, new Set());
+  if (!adj.has(b)) adj.set(b, new Set());
+  adj.get(a).add(b);
+  adj.get(b).add(a);
+}
+
 /**
- * Detects valid * : 1 / 1 : 1 relationships across profiled tables and Dim_Calendar.
+ * Detects valid * : 1 / 1 : 1 relationships across profiled tables and Dim_Calendar,
+ * marking edges that would introduce filter cycles/ambiguity as isActive: false.
  */
 function detectRelationships(profiledTables, dimCalendar = null, aiSuggestedLinks = []) {
   const relationships = [];
   const connectedPairs = new Set();
+  const activeAdj = new Map();
 
   const pairKey = (a, b) => [a, b].sort().join('::');
 
@@ -104,11 +130,13 @@ function detectRelationships(profiledTables, dimCalendar = null, aiSuggestedLink
           toTable: dimCalendar.tableName,
           toColumn: 'Date',
           cardinality: 'manyToOne',
+          isActive: true,
           source: 'calendar',
           confidence: 1,
           enabled: true,
         });
         connectedPairs.add(pairKey(tbl.tableName, dimCalendar.tableName));
+        addActiveEdge(activeAdj, tbl.tableName, dimCalendar.tableName);
       }
     }
   }
@@ -183,6 +211,11 @@ function detectRelationships(profiledTables, dimCalendar = null, aiSuggestedLink
       }
 
       if (bestCandidate) {
+        const createsCycle = isReachable(activeAdj, bestCandidate.fromTable, bestCandidate.toTable);
+        bestCandidate.isActive = !createsCycle;
+        if (!createsCycle) {
+          addActiveEdge(activeAdj, bestCandidate.fromTable, bestCandidate.toTable);
+        }
         relationships.push(bestCandidate);
         connectedPairs.add(pairKey(tA.tableName, tB.tableName));
       }
@@ -206,6 +239,9 @@ function buildRelationshipsTmdl(relationships) {
         `\tfromColumn: ${rel.fromTable}.${rel.fromColumn}`,
         `\ttoColumn: ${rel.toTable}.${rel.toColumn}`,
       ];
+      if (rel.isActive === false) {
+        lines.push('\tisActive: false');
+      }
       if (rel.cardinality === 'oneToOne') {
         lines.push('\tcrossFilteringBehavior: bothDirections');
         lines.push('\tfromCardinality: one');

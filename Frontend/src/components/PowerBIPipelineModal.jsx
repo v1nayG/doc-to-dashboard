@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { motion } from 'framer-motion'
 import { Check, Copy, Database, GitBranch, Sigma, Sparkles, X } from 'lucide-react'
@@ -25,15 +25,36 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
   const [generateCalendar, setGenerateCalendar] = useState(true)
   const [disabledRelationships, setDisabledRelationships] = useState([])
   const [aiExtras, setAiExtras] = useState({ aiSuggestedLinks: [], aiMeasures: [] })
+  const reqSeqRef = useRef(0)
+  const abortRef = useRef(null)
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      abortRef.current?.abort()
+    }
+  }, [onClose])
 
   const fetchPreview = async ({ useAI = false } = {}) => {
+    const seq = ++reqSeqRef.current
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
     if (useAI) setAiLoading(true)
     else setLoading(true)
     setError(null)
 
     try {
+      const targetPayload = dashboard?._id && !dashboard?.isEdited
+        ? { documentId: dashboard._id }
+        : { dashboard }
       const res = await axios.post(`${API_BASE}/insights/export/powerbi/preview`, {
-        dashboard,
+        ...targetPayload,
         useAI,
         pipelineConfig: {
           cleaningOptions,
@@ -42,7 +63,8 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
           aiSuggestedLinks: useAI ? [] : aiExtras.aiSuggestedLinks,
           aiMeasures: useAI ? [] : aiExtras.aiMeasures,
         },
-      })
+      }, { signal: controller.signal })
+      if (seq !== reqSeqRef.current) return
       setPreview(res.data)
       if (useAI && res.data?.resolvedPipelineConfig) {
         setAiExtras({
@@ -51,10 +73,14 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
         })
       }
     } catch (err) {
+      if (axios.isCancel(err) || err.name === 'CanceledError') return
+      if (seq !== reqSeqRef.current) return
       setError(err.response?.data?.error || 'Could not run Power BI pipeline preview.')
     } finally {
-      setLoading(false)
-      setAiLoading(false)
+      if (seq === reqSeqRef.current) {
+        setLoading(false)
+        setAiLoading(false)
+      }
     }
   }
 

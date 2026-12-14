@@ -161,9 +161,12 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
     setExporting(true)
     setPbiNotice(null)
     try {
+      const payload = currentData?._id && !currentData?.isEdited
+        ? { documentId: currentData._id, mode, chartTypes, pipelineConfig }
+        : { dashboard: currentData, mode, chartTypes, pipelineConfig }
       const response = await axios.post(
         `${API_BASE}/insights/export/powerbi`,
-        { dashboard: currentData, mode, chartTypes, pipelineConfig },
+        payload,
         { responseType: 'blob' }
       )
       const fallbackName = `${(currentData.title || 'DocDash_Report').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pbip.zip`
