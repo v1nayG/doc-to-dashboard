@@ -11,11 +11,9 @@ const { profileDashboardTables } = require('./dataProfiler');
 const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('./relationshipDetector');
 const { synthesizeTableMeasures } = require('./daxSynthesizer');
 
-const MAX_INLINE_ROWS = 1500;
-
 function buildDataTableExpression(colDefs, rows) {
   const safeRows = rows.length
-    ? rows.slice(0, MAX_INLINE_ROWS)
+    ? rows
     : [colDefs.map((c) => (c.daxType === 'STRING' ? 'No Data' : c.daxType === 'DATETIME' ? '2025-01-01' : 0))];
   const schemaArgs = colDefs.map((c) => `"${escapeDaxString(c.colName)}", ${c.daxType}`).join(', ');
   const rowLiterals = safeRows

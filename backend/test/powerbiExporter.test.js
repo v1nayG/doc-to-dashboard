@@ -221,6 +221,12 @@ describe('Power BI End-to-End Pipeline (Profiling, Relationships, DAX)', () => {
   it('cleans currency/dates, removes duplicates, and builds Dim_Calendar + relationships.tmdl', async () => {
     assert.equal(parseDateLike('Jan 2025'), '2025-01-01');
     assert.equal(parseDateLike('Q2 2025'), '2025-04-01');
+    assert.equal(parseDateLike('2024-02-29'), '2024-02-29');
+    assert.equal(parseDateLike('2024-02-31'), null);
+    assert.equal(parseDateLike('2023-02-29'), null);
+    assert.equal(parseDateLike('31-Feb-2024'), null);
+    assert.equal(parseDateLike('02/29/2024'), '2024-02-29');
+    assert.equal(parseDateLike('02/29/2023'), null);
 
     const { profiledTables, summary } = profileDashboardTables(MULTI_TABLE_DASHBOARD);
     assert.equal(summary.totalDuplicatesRemoved, 1);
@@ -353,6 +359,33 @@ describe('Power BI Adversarial Scale, Format & Graph Stress Tests', () => {
     // Dim Calendar collision safely renamed to Dim_Calendar_2 while system Dim_Calendar exists
     assert.ok(built.modelMeta.tableNames.includes('Dim_Calendar'));
     assert.ok(built.modelMeta.tableNames.includes('Dim_Calendar_2'));
+
+    const bigFact = built.modelMeta.tableMeta.find((table) => table.title === 'BigFact');
+    assert.equal(bigFact.rowCount, bigRows.length);
+    const bigFactTmdl = built.projectFiles[
+      Object.keys(built.projectFiles).find((p) => p.endsWith(`/definition/tables/${bigFact.tableName}.tmdl`))
+    ];
+    assert.ok(bigFactTmdl.includes('"Reg_2999"'));
+    assert.ok(bigFactTmdl.includes('29990'));
+
+    const longCalendar = buildDimCalendar([
+      {
+        columns: [{ isDate: true }],
+        rows: [['1970-01-15'], ['2080-12-15']],
+      },
+    ]);
+    assert.ok(longCalendar.rows.some(([date]) => date === '2080-12-01'));
+
+    const observedDates = Array.from({ length: 1601 }, (_, i) => [
+      new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10),
+    ]);
+    const fullCalendar = buildDimCalendar([
+      {
+        columns: [{ isDate: true }],
+        rows: observedDates,
+      },
+    ]);
+    assert.ok(fullCalendar.rows.some(([date]) => date === observedDates[observedDates.length - 1][0]));
 
     // Secondary edge between tables already bridged via Dim_Calendar must be marked isActive: false
     const inactiveRels = built.modelMeta.relationships.filter((r) => r.isActive === false);

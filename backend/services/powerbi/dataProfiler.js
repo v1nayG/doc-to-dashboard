@@ -17,6 +17,15 @@ const MONTH_MAP = {
   dec: 12, december: 12,
 };
 
+function isValidDateParts(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 /**
  * Attempts to parse common date/period strings into ISO YYYY-MM-DD.
  * Returns null if not a confident date/period value.
@@ -33,7 +42,7 @@ function parseDateLike(raw) {
   if (m) {
     const [, y, mo, d] = m;
     const yi = Number(y), mi = Number(mo), di = Number(d);
-    if (yi >= 1970 && yi <= 2100 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31) {
+    if (yi >= 1970 && yi <= 2100 && isValidDateParts(yi, mi, di)) {
       return `${y}-${String(mi).padStart(2, '0')}-${String(di).padStart(2, '0')}`;
     }
   }
@@ -45,7 +54,7 @@ function parseDateLike(raw) {
     const mo = MONTH_MAP[m[2].toLowerCase()];
     let yi = Number(m[3]);
     if (yi < 100) yi += 2000;
-    if (mo && di >= 1 && di <= 31 && yi >= 1970 && yi <= 2100) {
+    if (mo && yi >= 1970 && yi <= 2100 && isValidDateParts(yi, mo, di)) {
       return `${yi}-${String(mo).padStart(2, '0')}-${String(di).padStart(2, '0')}`;
     }
   }
@@ -57,7 +66,7 @@ function parseDateLike(raw) {
     if (y >= 1970 && y <= 2100) {
       const mo = a <= 12 ? a : b;
       const d = a <= 12 ? b : a;
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      if (isValidDateParts(y, mo, d)) {
         return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
     }

@@ -48,16 +48,14 @@ function buildDimCalendar(profiledTables) {
     let m = start.getUTCMonth();
     const endY = end.getUTCFullYear();
     const endM = end.getUTCMonth();
-    let guard = 0;
-    while ((y < endY || (y === endY && m <= endM)) && guard < 120) {
+    while (y < endY || (y === endY && m <= endM)) {
       finalDates.add(`${y}-${String(m + 1).padStart(2, '0')}-01`);
       m += 1;
       if (m >= 12) { m = 0; y += 1; }
-      guard += 1;
     }
   }
 
-  const ordered = [...finalDates].sort().slice(0, 1500);
+  const ordered = [...finalDates].sort();
   const rows = ordered.map((iso) => {
     const [ys, ms] = iso.split('-');
     const year = Number(ys);
