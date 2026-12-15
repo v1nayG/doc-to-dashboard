@@ -1,0 +1,269 @@
+# Phase 2 — Product Core (Months 07–12)
+
+**Theme:** Build the three flagship experiences on the Phase 1 foundation:
+Dashboard Studio v2 (instant + custom), AI Data Analyst v1 on LangGraph +
+LangChain, and Power BI Automation that handles enterprise-scale datasets and
+delivers a data-loaded PBIX through a supported path.
+
+## Entry state (from Phase 1)
+
+Datahouse v1 (datasets, versions, Parquet, DuckDB query API, profiles,
+relationships), BullMQ Tasks + Artifacts, S3 storage, `/api/v1` with zod,
+web shell with routes, Power BI builders in `packages/powerbi` and Desktop QA
+checklist, observability, staging/prod on ECS. ADR-0008 (PBIX strategy) accepted.
+
+## Exit criteria
+
+1. **Instant Dashboard** generates from any Datahouse dataset in < 15 s p95
+   for ≤ 5 M rows, deterministic KPIs/visual recommendation, AI used only for
+   naming/narrative; result is a versioned `DashboardSpec v1`.
+2. **Custom Dashboard**: NL request → planned dashboard spec → rendered;
+   iterative edits via NL and via editor; filters, cross-filtering,
+   drill-down, layouts; saved and re-openable; bound to `DatasetRef`.
+3. **Analyst v1** (see [ANALYST-FEATURE-PARITY.md](../ANALYST-FEATURE-PARITY.md)
+   P2 scope) passes the golden eval subset ≥ 90 % with 0 ungrounded numbers;
+   clarifications, sessions, model choice, add-to-dashboard work end-to-end.
+4. **Power BI**: 50 M-row / 10-table dataset exports in < 20 min on a worker
+   with 4 GB RAM; output options: (a) PBIP with Parquet-backed partitions,
+   (b) **PBIX with data** obtained via Fabric publish + refresh + export;
+   both validated (Desktop QA for PBIP, open-in-Desktop for PBIX).
+5. **Datahouse v2**: recorded transformations (DSL), versions with lineage,
+   diff between versions, user-defined relationships, dataset-level permissions
+   within a workspace.
+6. All Phase 1 regression items still pass; new e2e flows added for Studio,
+   Analyst, Power BI.
+
+---
+
+## Epics
+
+### E2.1 — Dashboard Studio v2: DashboardSpec, Instant Dashboard, editor (XL)
+
+Tasks
+- [ ] `DashboardSpec v1` (`packages/core`): pages, grid layout, visuals
+      (type from the 42-visual catalog, field bindings, aggregations, sort,
+      formatting), KPIs (measure expressions over a dataset), tables, filters
+      (page/global), interactions (cross-filter map), drill paths, theme.
+      JSON schema + zod + versioned migrations.
+- [ ] Query compiler: visual spec → DuckDB SQL (group-by, aggregates,
+      time-bucketing, top-N, filters) with result caching keyed by
+      `(versionId, sqlHash)` in Redis. Pre-aggregation for > 5 M rows.
+- [ ] Instant Dashboard engine (deterministic): from profile + relationships
+      choose measures (numeric columns with high variance/sum semantics),
+      dimensions (low-cardinality categoricals, dates), time grain, candidate
+      KPIs (totals, growth, averages), and 6–10 visuals using scoring rules;
+      LLM only names titles/sections and writes a 3-line summary.
+- [ ] Editor: drag/resize grid, visual picker (reusing the Visualizations
+      pane), field wells, format pane, filter pane, undo/redo, autosave with
+      version history, duplicate/clone, templates.
+- [ ] Interactions: cross-filter by click, drill down/up on hierarchies
+      (date, category paths), tooltips with measure details.
+- [ ] Legacy `dashboardData` → `DashboardSpec` migration adapter so old
+      dashboards open in the new editor (read-only if unbound).
+- [ ] PNG/PDF export preserved via the new renderer; CSV/JSON of visual data.
+
+Decisions: ADR-0011 DashboardSpec v1; ADR-0012 query compiler + cache.
+
+Tests / acceptance
+- Spec round-trips; compiler golden SQL tests; Instant Dashboard produces the
+  same spec for the same dataset version (determinism test); e2e editor flow.
+
+Dependencies: Phase 1 E1.5, E1.8.
+
+---
+
+### E2.2 — AI Data Analyst v1 on LangGraph + LangChain (XL)
+
+Scope = parity matrix rows A1–A3, A5, B1–B3, B5 (existing), B8 (basic),
+D1, D2, D5, D6, F1–F3.
+
+Tasks
+- [ ] `apps/api/src/analyst/graph.ts`: nodes `load_context`,
+      `classify_intent`, `plan`, `execute`, `evaluate`, `ground_numbers`,
+      `respond`, `persist`; conditional edges; retry/replan ≤ 3; budget node.
+- [ ] LangChain `ChatModel` adapter over the existing provider router
+      (`aiProviders.js`) preserving fallback, circuit breaker, cost capture;
+      structured outputs via zod; per-session model choice (fast/reasoning).
+- [ ] Mongo checkpointer (`AnalystSession` thread) + message history;
+      resume; list/rename/delete sessions; session ↔ project linkage.
+- [ ] Tools: `list_datasets`, `describe_dataset`, `sql_query`, `stats`,
+      `chart`, `dashboard_add`, `transform` (basic DSL ops), `search_docs`.
+      Each tool: zod input, tenant scoping, timeout, output cap with Artifact
+      spill, audit entry.
+- [ ] Number-grounding: `respond` output parsed for numerals; each must map
+      to a tool result (tolerance for formatting/rounding); failures trigger
+      regeneration with the tool table as the only source.
+- [ ] Clarification interrupt with option chips; UI resumes the thread.
+- [ ] Streaming SSE of plan/tool events/tokens; UI timeline showing steps,
+      SQL, result tables, charts, "add to dashboard" button, "show SQL".
+- [ ] Suggested questions from profile; dataset prompt templates.
+- [ ] Golden eval harness (≥ 60 questions on 5 fixtures in P2; grows to 150
+      in P3) and trajectory tests; nightly CI job.
+- [ ] Replace the legacy chat planner with the graph for tabular documents;
+      text-document chat keeps the existing RAG path but runs as a graph
+      subgraph (`search_docs` → synthesize → verify) for one codebase.
+
+Decisions: ADR-0010 LangGraph + LangChain (accepted), ADR-0013 Mongo
+checkpointer and session model, ADR-0014 number-grounding policy.
+
+Tests / acceptance
+- Eval ≥ 90 % numeric match, 0 ungrounded numbers; interrupt tests; cost
+  recorded per run; SQL tool rejects DDL/DML.
+
+Dependencies: Phase 1 E1.5, E1.6; E2.1 (for `chart`/`dashboard_add`).
+
+---
+
+### E2.3 — Power BI at enterprise scale + PBIX with data (XL)
+
+Tasks
+- [ ] Exporter reads Datahouse Parquet via DuckDB; staging transforms run in
+      DuckDB (not JS row loops); memory-bounded; progress per table.
+- [ ] Partition strategy by size (ADR-0015): ≤ 1 M rows → CSV partition;
+      > 1 M rows → Parquet partitions read via `Parquet.Document` in Power
+      Query; very large (> 50 M) → multiple Parquet files with folder
+      combine; incremental-refresh parameters (`RangeStart/RangeEnd`) emitted
+      for date-partitioned fact tables.
+- [ ] Relationship/calendar/DAX from Datahouse semantic metadata; DAX
+      validation in CI via parser; measure library expanded (time
+      intelligence, ratios, running totals) with tests.
+- [ ] **Fabric path** (primary for PBIX with data): service principal or
+      user-delegated auth to a Fabric workspace; Fabric REST APIs to create
+      the semantic model from TMDL definition and the report from PBIR,
+      trigger refresh (data sourced from presigned Parquet/CSV URLs or
+      OneLake upload), poll completion, then **export/download PBIX**;
+      cleanup items after download (configurable retention). Document
+      licensing requirements (Fabric capacity/PPU) in user-facing docs.
+- [ ] Offline path kept: PBIP ZIP with partitions + launcher; Desktop QA
+      checklist each release.
+- [ ] Power BI UI: dataset selection from Datahouse, model preview
+      (tables, relationships, measures), report page plan, options (PBIP /
+      PBIX via Fabric), task progress, artifact download, "open in Desktop"
+      instructions.
+- [ ] Benchmarks recorded in `docs/benchmarks/powerbi.md`: 1 M / 10 M / 50 M
+      rows × tables, time, memory, output size.
+- [ ] Close remaining `incomplete.md` items (dedup limits, calendar long
+      ranges, partial-failure reporting, benchmarks).
+
+Tests / acceptance
+- 50 M-row export under 20 min / 4 GB; PBIX from Fabric opens in Desktop with
+  data (manual QA + file-size/row-count assertions via XMLA or the Fabric
+  execute-queries API); PBIP QA signed off for the three reference datasets
+  plus one 10-table model.
+
+Dependencies: Phase 1 E1.7; E2.4 (transform DSL reuse).
+
+---
+
+### E2.4 — Datahouse v2: transformations, lineage, permissions (L)
+
+Tasks
+- [ ] Transformation DSL (`packages/core/transforms`): typed steps
+      (filter, select/rename, cast, fill nulls, dedupe, derive column via
+      expression, split/merge, unpivot/pivot, join, aggregate, sort, sample).
+      Compiles to DuckDB SQL; executed by worker producing a new
+      `DatasetVersion` with `transformSteps[]` and `parentVersionId`.
+- [ ] Transformation UI (recipe builder) with preview on sample, apply to
+      full data as a Task; "Clean with AI" suggestions produced by the Analyst
+      `transform` tool but always materialized as DSL steps.
+- [ ] Lineage graph: source file → versions → dashboards/reports/models that
+      reference them; impact view when a new version is created ("3
+      dashboards use v2; re-point?").
+- [ ] Version diff: schema diff + row-count/profile delta.
+- [ ] User-defined relationships; relationship editor; validation (uniqueness
+      check in DuckDB).
+- [ ] Dataset sharing within a workspace (viewer/editor) — groundwork for
+      Phase 6 RBAC.
+- [ ] Retention policies: old versions pruned by rule with lineage safety
+      (never prune a version referenced by a saved artifact).
+
+Tests / acceptance
+- DSL golden SQL tests; reproducibility test (replay steps → identical Parquet
+  checksum); lineage integrity test under deletion.
+
+Dependencies: Phase 1 E1.5.
+
+---
+
+### E2.5 — Web experience for Studio, Analyst, Power BI (L)
+
+Tasks
+- [ ] Studio: dashboard list, editor, instant/custom entry points, NL
+      command bar, version history, share link (workspace-internal).
+- [ ] Analyst: session list, chat timeline with step cards, data preview
+      drawer, chart cards with "add to dashboard", clarify chips, model
+      selector with cost estimate, "show SQL".
+- [ ] Power BI area per E2.3.
+- [ ] Datahouse: transform builder, lineage view, version diff.
+- [ ] TypeScript migration of `apps/web` components touched (≥ 60 % of
+      `src/` in TS by phase end); TanStack Query everywhere; error boundaries;
+      skeletons; task progress toasts.
+- [ ] Accessibility pass for new screens; performance budget (LCP < 2.5 s,
+      bundle split per area).
+
+Dependencies: E2.1–E2.4.
+
+---
+
+### E2.6 — AI platform hygiene (M)
+
+Tasks
+- [ ] Prompt registry with versions (`prompts/*.md` + hash recorded on every
+      run); eval runs pinned to prompt+model versions.
+- [ ] Per-workspace AI budgets (daily tokens/cost) enforced in the LangChain
+      adapter; budget interrupt in the graph; usage page.
+- [ ] Provider health dashboard; automatic model fallback metrics.
+- [ ] PII redaction option before sending samples to providers (configurable
+      per workspace).
+
+Dependencies: E2.2.
+
+---
+
+## Milestones
+
+| Increment | Months | Demo |
+|-----------|--------|------|
+| 2.A | 7–8 | DashboardSpec + compiler + Instant Dashboard; Analyst graph answering SQL questions with grounding; transform DSL executing |
+| 2.B | 9–10 | Custom dashboards via NL + editor with interactions; Analyst sessions/clarify/add-to-dashboard; Power BI Parquet partitions + 50 M benchmark |
+| 2.C | 11–12 | Fabric PBIX path end-to-end; lineage/diff/permissions; eval ≥ 90 %; full web experience; Phase 2 exit review |
+
+## Dependencies graph
+
+```text
+P1 → E2.1 → E2.2 → E2.6
+P1 → E2.4 → E2.3
+E2.1 + E2.2 + E2.3 + E2.4 → E2.5
+```
+
+## Risks and mitigations
+
+| Risk | Mitigation |
+|------|-----------|
+| LangGraph JS API churn | Pin versions; isolate graph behind `AnalystService` interface; upgrade in planned windows |
+| LLM planning quality on free/cheap models | Reasoning-mode uses stronger models; eval gates; deterministic fallbacks for common intents (top-N, trend) |
+| Fabric API/licensing constraints block PBIX | Keep PBIP path first-class; document requirements; validate Fabric path in month 7 spike before committing 2.C |
+| Query compiler edge cases (time zones, nulls, mixed types) | Golden SQL suite; DuckDB-side type normalization at ingest |
+| Editor scope explosion | Ship editor in two cuts (layout+fields first, formatting later); templates reduce need for pixel control |
+
+## Deferred
+
+Python sandbox, forecasting/ML, reports/PPTX/XLSX, email, workflows,
+multi-table auto-joins, memory, connectors, desktop.
+
+## Progress tracker
+
+| Epic | Status | Notes |
+|------|--------|-------|
+| E2.1 Studio v2 | pending | |
+| E2.2 Analyst v1 (LangGraph) | pending | |
+| E2.3 Power BI scale + PBIX | pending | |
+| E2.4 Datahouse v2 | pending | |
+| E2.5 Web experience | pending | |
+| E2.6 AI platform hygiene | pending | |
+
+## Handoff to Phase 3
+
+Phase 3 assumes: `DashboardSpec v1`, the Analyst graph with a tool registry
+ready for `python_exec`/`forecast`/`ml_*`/`report_draft`, transform DSL,
+Artifacts, and Power BI PBIX path all shipped and under test.
