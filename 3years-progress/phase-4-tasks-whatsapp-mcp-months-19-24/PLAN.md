@@ -242,6 +242,64 @@ Dependencies: E4.1–E4.6.
 
 ---
 
+### E4.9 — API gateway tier and public-surface protection (M)
+
+Per [ARCHITECTURE-SAAS.md](../ARCHITECTURE-SAAS.md) §2.1 (ADR-0037).
+
+Tasks
+- [ ] AWS HTTP API Gateway in front of the public API (`/api/v1` for API
+      keys) and the MCP server: JWT/JWKS authorizer, usage plans + API keys,
+      per-key throttling, request validation from OpenAPI, access logs to the
+      observability stack; first-party web traffic stays on ALB.
+- [ ] Cloudflare: WAF custom rules for public API/MCP/webhooks, bot
+      management, edge rate limits per path class; Cloudflare Worker for JWT
+      pre-validation and (prep) tenant-region routing header.
+- [ ] Egress NAT with static IPs for connectors + published allowlist docs.
+
+Milestone: 4.A. Dependencies: Phase 3 E3.6.
+
+---
+
+### E4.10 — Collaboration v2: real-time co-editing, presence, mentions (L)
+
+Tasks
+- [ ] Yjs-based CRDT layer for `DashboardSpec` and `ReportSpec` editing;
+      awareness/presence cursors; conflict-free offline edits (desktop later);
+      persistence to Mongo snapshots + update log; permission-aware sync
+      server inside the realtime service.
+- [ ] Comments v2: anchored to visuals/blocks/steps; mentions; resolve;
+      email/WhatsApp notification routing via the Task delivery adapters.
+- [ ] Version history with named checkpoints and restore for dashboards and
+      reports.
+
+Milestone: 4.B–4.C. Dependencies: Phase 3 E3.11, E4.1.
+
+---
+
+### E4.11 — Unified notifications and activity (M)
+
+Tasks
+- [ ] Notification preferences per event type × channel (in-app, email,
+      WhatsApp); daily/weekly digests; quiet hours; org defaults.
+- [ ] Activity feed across project/workspace driven by domain events;
+      search/filter.
+
+Milestone: 4.B. Dependencies: Phase 3 E3.8, E4.1.
+
+---
+
+### E4.12 — Mobile-responsive viewer and approvals (PWA) (M)
+
+Tasks
+- [ ] Responsive view-only dashboards, Analyst chat (ask/read), Task Center,
+      approvals/confirmations, notifications; installable PWA with push
+      (Web Push) for task completion and confirmations.
+- [ ] Performance budget for mobile; offline shell.
+
+Milestone: 4.C. Dependencies: E4.1, E4.11.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -286,6 +344,10 @@ Desktop app, orgs/RBAC/SSO, billing, service extraction, multi-region.
 | E4.6 Semantic layer | pending | |
 | E4.7 Data platform scaling | pending | |
 | E4.8 Web | pending | |
+| E4.9 API gateway tier | pending | |
+| E4.10 Collaboration v2 (CRDT) | pending | |
+| E4.11 Notifications & activity | pending | |
+| E4.12 Mobile PWA viewer/approvals | pending | |
 
 ## Handoff to Phase 5
 

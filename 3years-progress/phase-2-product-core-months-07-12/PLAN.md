@@ -220,6 +220,72 @@ Dependencies: E2.2.
 
 ---
 
+### E2.7 — Agents runtime, DashboardPlannerGraph, CleaningAdvisorGraph, AI tracing (L)
+
+Per [AI-PLATFORM-LANGGRAPH.md](../AI-PLATFORM-LANGGRAPH.md).
+
+Tasks
+- [ ] `packages/agents/runtime`: `BaseState`, checkpointer interface (Mongo
+      impl), interrupt helpers (clarify/confirm/budget), streaming adapter
+      (graph events → Redis pub/sub), tool registry with side-effect classes,
+      OTel spans per node/tool.
+- [ ] `DashboardPlannerGraph` powering Custom Dashboard and NL edits in E2.1
+      (plan → validate → repair → compile → diff preview).
+- [ ] `CleaningAdvisorGraph` powering "Clean with AI" in E2.4 (profile →
+      proposed DSL steps with rationale → user approval → materialize).
+- [ ] `DocumentChatGraph`: migrate the legacy chat orchestrator into the
+      runtime (same behaviour, shared Verify subgraph).
+- [ ] AI tracing: execute ADR-0036 (LangSmith or Langfuse); traces linked to
+      OTel ids; cost dashboards per workspace/model.
+- [ ] Eval suites: planner (≥ 80 requests → expected visual/field outcomes),
+      cleaning advisor (≥ 40 profiles → expected step types), chat regression.
+
+Milestone: 2.A (runtime, planner) / 2.B (advisor, chat migration, tracing).
+Dependencies: Phase 1 E1.13.
+
+---
+
+### E2.8 — Sharing and collaboration v1 (M)
+
+Tasks
+- [ ] Share dialog for dashboards/reports/datasets: workspace members
+      (view/edit), expiring guest view links with optional password; access
+      logged.
+- [ ] Comments on dashboards and Analyst steps (threads, resolve); @mentions
+      → notifications.
+- [ ] Activity feed per project.
+
+Milestone: 2.C. Dependencies: Phase 1 E1.12.
+
+---
+
+### E2.9 — Templates, sample projects, onboarding v1 (S)
+
+Tasks
+- [ ] 6 sample projects (sales, finance, marketing, operations, HR, support)
+      with datasets, dashboards, analyses; one-click clone.
+- [ ] Dashboard templates (10) bound by field-role mapping; first-run goal
+      picker and guided flow from [UI-UX-DESIGN.md](../UI-UX-DESIGN.md) §5.10.
+
+Milestone: 2.C.
+
+---
+
+### E2.10 — Performance engineering for Studio and queries (M)
+
+Tasks
+- [ ] Query compiler pre-aggregation tables for > 5 M rows materialized as
+      Parquet side-files on version creation; L2 Redis cache with event
+      invalidation; single-flight.
+- [ ] Dashboard load p95 < 1.5 s for 10 visuals on 5 M rows (warm) / < 6 s
+      (cold); DataGrid virtualization; chart rendering off main thread
+      (OffscreenCanvas where available).
+- [ ] k6 baseline scenarios recorded in `docs/benchmarks/load-p2.md`.
+
+Milestone: 2.B–2.C. Dependencies: E2.1.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -261,6 +327,10 @@ multi-table auto-joins, memory, connectors, desktop.
 | E2.4 Datahouse v2 | pending | |
 | E2.5 Web experience | pending | |
 | E2.6 AI platform hygiene | pending | |
+| E2.7 Agents runtime + Planner/Advisor graphs + tracing | pending | |
+| E2.8 Sharing & collaboration v1 | pending | |
+| E2.9 Templates/samples/onboarding | pending | |
+| E2.10 Performance engineering | pending | |
 
 ## Handoff to Phase 3
 

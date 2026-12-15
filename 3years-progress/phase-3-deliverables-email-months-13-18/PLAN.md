@@ -222,6 +222,66 @@ Dependencies: E3.6.
 
 ---
 
+### E3.8 — Domain event bus and internal eventing (M)
+
+Per [ARCHITECTURE-SAAS.md](../ARCHITECTURE-SAAS.md) §4.3.
+
+Tasks
+- [ ] Outbox collection + relay worker → EventBridge bus (`docdash.<env>`);
+      event schemas registered (`dataset.version.created`, `task.*`,
+      `artifact.created`, `delivery.*`, `dashboard.updated`).
+- [ ] Consumers: cache invalidation, lineage impact, notifications, usage
+      metering, (later) webhooks/monitors; idempotent handlers with dedupe.
+- [ ] Event replay tooling for backfills; dead-letter alarms.
+
+Milestone: 3.A. Dependencies: Phase 1 E1.4.
+
+---
+
+### E3.9 — Delivery platform: flags, canary, preview environments (M)
+
+Tasks
+- [ ] OpenFeature-based flag service with per-org/per-workspace targeting,
+      kill switches, audit of flag changes; SDKs for api/worker/web/desktop.
+- [ ] Canary deploys via weighted ALB target groups (10 % → 50 % → 100 %)
+      with automated rollback on error-rate/latency burn; migration
+      expand/contract checks in CI.
+- [ ] Preview environments per PR for web (pointing at staging API) and
+      ephemeral API stacks for integration e2e.
+- [ ] Release notes automation and in-app "what's new".
+
+Milestone: 3.B. Dependencies: Phase 1 E1.10.
+
+---
+
+### E3.10 — Data quality rules and dataset expectations (M)
+
+Tasks
+- [ ] `Expectation` model per dataset (not-null, unique, range, regex, set
+      membership, freshness, row-count delta, referential integrity across
+      relationships) compiled to DuckDB checks; proposed automatically from
+      profiles; user-approved.
+- [ ] Runs on every new version and on schedule; results on the dataset page
+      and as events (feeding monitors in P4); block or warn policies for
+      downstream Tasks (e.g. do not send a scheduled report on failed
+      freshness).
+- [ ] Analyst and Report composer surface quality caveats in narratives.
+
+Milestone: 3.B–3.C. Dependencies: Phase 2 E2.4, E3.8.
+
+---
+
+### E3.11 — Realtime service split and connection scaling (S)
+
+Tasks
+- [ ] Move SSE/WebSocket fan-out to its own ECS service subscribed to Redis;
+      sticky-free; connection budget per user; graceful drain on deploy.
+- [ ] Load test 20k concurrent SSE connections across 4 tasks.
+
+Milestone: 3.C. Dependencies: E3.6.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -265,6 +325,10 @@ auto-joins, memory, workflows, desktop, orgs/RBAC/billing.
 | E3.5 Email channel | pending | |
 | E3.6 Scale-out | pending | |
 | E3.7 Security/ops | pending | |
+| E3.8 Domain event bus | pending | |
+| E3.9 Flags, canary, previews | pending | |
+| E3.10 Data quality expectations | pending | |
+| E3.11 Realtime service split | pending | |
 
 ## Handoff to Phase 4
 

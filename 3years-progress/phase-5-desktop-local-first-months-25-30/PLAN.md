@@ -175,6 +175,50 @@ Dependencies: none (runs in parallel).
 
 ---
 
+### E5.7 — Desktop MCP client and local connectors (M)
+
+Tasks
+- [ ] MCP client over stdio/HTTP inside the desktop app (same
+      `ConnectorService` contract as cloud): connect local databases
+      (Postgres/MySQL/SQLite/DuckDB files), local folders, and third-party
+      MCP servers; credentials in Windows Credential Manager.
+- [ ] Extract-to-local-Parquet with schedules while the app runs; schema
+      drift handling; Analyst `external_query` tool parity.
+- [ ] Desktop as MCP server (local only, opt-in) so local AI apps can query
+      the user's Datahouse with scopes.
+
+Milestone: 5.B–5.C. Dependencies: E5.2, Phase 4 E4.4.
+
+---
+
+### E5.8 — Multi-region readiness and edge routing (M)
+
+Tasks
+- [ ] Terraform modules parameterized by region; EU stack dry-run in staging
+      (S3, Atlas/Postgres, Redis, ECS, sandbox subnets); residency tag on
+      orgs/workspaces (default US).
+- [ ] Cloudflare Worker routes by residency header/JWT claim; health-based
+      failover rules; cross-region replication for `lake` and `artifacts`
+      enabled for tagged orgs.
+- [ ] Data-residency test suite (objects and metadata never leave region).
+
+Milestone: 5.C. Dependencies: Phase 4 E4.9.
+
+---
+
+### E5.9 — Embedded analytics SDK v0 (M)
+
+Tasks
+- [ ] Embed dashboards in third-party apps: signed embed tokens (workspace,
+      dashboard, row-level filters, expiry), iframe + JS SDK (`@docdash/
+      embed`) with events (filter, drill, export); CSP/frame-ancestors per
+      org; usage metering hooks.
+- [ ] Theming for embeds (light/dark/brand accent); docs and sample app.
+
+Milestone: 5.B. Dependencies: Phase 2 E2.1, Phase 4 E4.9.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -217,6 +261,9 @@ server/client (Phase 6), orgs/RBAC/SSO, billing.
 | E5.4 Local Python sandbox | pending | |
 | E5.5 Cloud link/transfer | pending | |
 | E5.6 Web quality | pending | |
+| E5.7 Desktop MCP client/local connectors | pending | |
+| E5.8 Multi-region readiness | pending | |
+| E5.9 Embedded analytics SDK v0 | pending | |
 
 ## Handoff to Phase 6
 

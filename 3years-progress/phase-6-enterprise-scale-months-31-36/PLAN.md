@@ -193,6 +193,64 @@ Tasks
 
 ---
 
+### E6.8 — EU region launch and active/passive multi-region (L)
+
+Tasks
+- [ ] Apply E5.8 modules to a production EU region; org-level residency
+      selection at creation; migration tooling for existing orgs (export →
+      import with verification); per-region sandbox pools and AI provider
+      endpoints (Azure OpenAI EU / Bedrock EU) through the model adapter.
+- [ ] Global control plane (accounts, billing) vs. regional data planes;
+      Cloudflare routing; status page per region; DR game day per region.
+
+Milestone: 6.B–6.C. Dependencies: Phase 5 E5.8, E6.1, E6.2.
+
+---
+
+### E6.9 — AI governance and enterprise AI controls (M)
+
+Tasks
+- [ ] Org AI policy: allowed providers/models/regions, data-sharing level,
+      redaction mandatory, sandbox on/off, max budgets, human-approval
+      requirements for side-effect tools; policy enforced in the model
+      adapter and tool registry.
+- [ ] AI action audit: every graph run, tool call, prompt version, cost, and
+      approval recorded and exportable; "why did the AI do this" view from
+      any artifact.
+- [ ] Eval reporting per org (accuracy on their golden questions); customer-
+      managed golden sets; model change notices.
+
+Milestone: 6.A–6.B. Dependencies: E6.1, Phase 4 E4.5.
+
+---
+
+### E6.10 — FinOps and unit economics (S)
+
+Tasks
+- [ ] Per-tenant cost attribution (compute via queue/job tags, storage via
+      prefix inventory, AI/sandbox via metering) → margin dashboard per plan
+      and per org.
+- [ ] Savings Plans/Reserved for steady EC2 (DuckDB fleet, ingest), S3
+      Intelligent-Tiering review, Atlas/Postgres right-sizing cadence,
+      anomaly alerts on spend.
+
+Milestone: 6.A. Dependencies: E6.3.
+
+---
+
+### E6.11 — White-label, custom domains, embedded analytics GA (M)
+
+Tasks
+- [ ] Org branding (logo, accent, email templates, PDF/PPTX themes), custom
+      domains via Cloudflare for SaaS (automatic certificates), white-label
+      share pages and embeds.
+- [ ] Embedded analytics GA: row-level security via embed claims, usage-
+      based pricing hooks, SDK 1.0 with docs.
+
+Milestone: 6.C. Dependencies: Phase 5 E5.9, E6.3.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -232,6 +290,10 @@ E6.7 parallel
 | E6.5 Service extraction & scale | pending | |
 | E6.6 Security/compliance/testing | pending | |
 | E6.7 Completeness & polish | pending | |
+| E6.8 EU region / multi-region | pending | |
+| E6.9 AI governance | pending | |
+| E6.10 FinOps | pending | |
+| E6.11 White-label, custom domains, embeds GA | pending | |
 
 ## End-of-roadmap state
 

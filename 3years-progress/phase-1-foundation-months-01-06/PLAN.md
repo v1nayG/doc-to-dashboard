@@ -348,6 +348,84 @@ Dependencies: E1.4, E1.9.
 
 ---
 
+### E1.11 — Edge, tenancy context, and API platform primitives (M)
+
+**Why:** The SaaS conventions in [ARCHITECTURE-SAAS.md](../ARCHITECTURE-SAAS.md)
+§1–2 must exist before product code multiplies.
+
+Tasks
+- [ ] Cloudflare in front of web and API: DNS, proxy, TLS 1.2+, HSTS,
+      authenticated origin pulls to the ALB; static assets immutable cache.
+- [ ] Tenancy context middleware (`orgId`, `workspaceId`, `userId`,
+      `requestId`, `traceId`) → AsyncLocalStorage; repository base class
+      injects scope into every query; CI "foreign-scope" test over all
+      repository methods.
+- [ ] Auth upgrade: 15-min access JWT + rotating refresh tokens in httpOnly
+      cookies for web (bearer kept for API/desktop); session revocation list
+      in Redis; CSRF for cookie flows.
+- [ ] Idempotency-key middleware for creating POSTs; cursor pagination
+      helper; Redis token-bucket rate limiter per user/workspace/route class
+      replacing the in-memory limiter.
+- [ ] Config-based feature flags (`FEATURE_*`) with per-workspace overrides in
+      Mongo (precursor to the flag service in E3.9).
+
+Acceptance: origin rejects non-Cloudflare traffic; foreign-scope test passes;
+refresh rotation and revocation e2e; rate limits shared across API tasks.
+Milestone: 1.A (edge, tenancy) / 1.B (auth, idempotency).
+
+---
+
+### E1.12 — Realtime events and notifications v0 (M)
+
+Tasks
+- [ ] Redis pub/sub channels `task:<id>`, `ws:<id>`; API/workers publish;
+      `GET /api/v1/events` SSE multiplexing per user with resume via
+      `Last-Event-ID`; heartbeat; connection limits per user.
+- [ ] `Notification` model (task done/failed, share, system) with read state;
+      bell UI; global task bar component from
+      [UI-UX-DESIGN.md](../UI-UX-DESIGN.md) §3.
+- [ ] Load test: 2,000 concurrent SSE connections on 2 API tasks.
+
+Milestone: 1.B. Dependencies: E1.4.
+
+---
+
+### E1.13 — AI platform groundwork (M)
+
+Tasks
+- [ ] Provider router hardening: per-call cost/latency/tokens persisted to
+      `Usage` with `workspaceId`, model class abstraction (`fast/standard/
+      reasoning/vision/embedding`), response cache for deterministic prompts,
+      budget check hook.
+- [ ] Extract all prompts into `packages/agents/prompts/*.md` with
+      front-matter ids/versions; hash recorded per call.
+- [ ] Eval harness skeleton (`packages/agents/evals`) with 20 dashboard-
+      extraction goldens; nightly CI job.
+- [ ] ADR-0036 draft: LangSmith vs. Langfuse for AI tracing (decided in P2).
+
+Milestone: 1.B–1.C. Dependencies: E1.6.
+
+---
+
+### E1.14 — Ingestion breadth and safety (M)
+
+Tasks
+- [ ] Additional tabular inputs: Parquet, TSV, gzip/zip bundles of CSVs
+      (one dataset per file), very large JSON arrays via streaming parser,
+      XLSX with multiple sheets → multiple datasets, Google Sheets by shared
+      link (public/CSV export) as a convenience source.
+- [ ] ClamAV scan step in the ingest worker (quarantine on hit); CSV formula-
+      injection neutralization on all CSV exports.
+- [ ] PDF table extraction upgrade: layout-based detection (pdfjs text
+      positions → grid) with confidence; user confirms before dataset
+      creation.
+- [ ] Ingest limits by plan (files, size, rows) enforced at `uploads/init`
+      and in the worker; clear user-facing messages.
+
+Milestone: 1.B–1.C. Dependencies: E1.3, E1.5.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -409,6 +487,10 @@ implementation (decided in E1.7, built in E2.3).
 | E1.8 Web shell/design tokens | pending | |
 | E1.9 Observability | pending | |
 | E1.10 Staging/prod infra | pending | |
+| E1.11 Edge, tenancy, API primitives | pending | |
+| E1.12 Realtime events/notifications v0 | pending | |
+| E1.13 AI platform groundwork | pending | |
+| E1.14 Ingestion breadth and safety | pending | |
 
 ## Handoff to Phase 2
 

@@ -13,19 +13,23 @@ the progress tracker without needing the original conversation.
 
 | Phase | Months | Theme | Folder |
 |------|--------|-------|--------|
-| 1 | 01–06 | Foundation: modular backend, object storage, queues, Datahouse v1, Power BI merge | [phase-1-foundation-months-01-06](./phase-1-foundation-months-01-06/PLAN.md) |
-| 2 | 07–12 | Product core: Dashboard Studio v2, AI Data Analyst v1, Power BI at scale (Fabric path) | [phase-2-product-core-months-07-12](./phase-2-product-core-months-07-12/PLAN.md) |
-| 3 | 13–18 | Deliverables & channels: PDF/XLSX/PPTX generation, email, scheduling, Python sandbox, cloud scale-out | [phase-3-deliverables-email-months-13-18](./phase-3-deliverables-email-months-13-18/PLAN.md) |
-| 4 | 19–24 | Delegation & openness: unified Task layer, WhatsApp, MCP server + client, semantic layer, Analyst v2 | [phase-4-tasks-whatsapp-mcp-months-19-24](./phase-4-tasks-whatsapp-mcp-months-19-24/PLAN.md) |
-| 5 | 25–30 | Desktop: shared core packages, Tauri 2 local-first Windows app, local Power BI | [phase-5-desktop-local-first-months-25-30](./phase-5-desktop-local-first-months-25-30/PLAN.md) |
-| 6 | 31–36 | Enterprise & scale: orgs/RBAC/SSO, billing & quotas, service extraction, 500k-direction, hardening | [phase-6-enterprise-scale-months-31-36](./phase-6-enterprise-scale-months-31-36/PLAN.md) |
+| 1 | 01–06 | Foundation: modular backend, Cloudflare edge + tenancy, object storage, queues, realtime, Datahouse v1, AI groundwork, Power BI merge | [phase-1-foundation-months-01-06](./phase-1-foundation-months-01-06/PLAN.md) |
+| 2 | 07–12 | Product core: Dashboard Studio v2, AI Data Analyst v1 + agents runtime (LangGraph), Power BI at scale (Fabric path), collaboration v1, performance | [phase-2-product-core-months-07-12](./phase-2-product-core-months-07-12/PLAN.md) |
+| 3 | 13–18 | Deliverables & channels: PDF/XLSX/PPTX generation, email, scheduling, Python sandbox, event bus, flags/canary, data quality, cloud scale-out | [phase-3-deliverables-email-months-13-18](./phase-3-deliverables-email-months-13-18/PLAN.md) |
+| 4 | 19–24 | Delegation & openness: unified Task layer, WhatsApp, MCP server + client, API gateway tier, semantic layer, Analyst v2, CRDT co-editing, PWA | [phase-4-tasks-whatsapp-mcp-months-19-24](./phase-4-tasks-whatsapp-mcp-months-19-24/PLAN.md) |
+| 5 | 25–30 | Desktop: shared core packages, Tauri 2 local-first Windows app, local Power BI, desktop MCP, multi-region readiness, embedded analytics | [phase-5-desktop-local-first-months-25-30](./phase-5-desktop-local-first-months-25-30/PLAN.md) |
+| 6 | 31–36 | Enterprise & scale: orgs/RBAC/SSO, billing & quotas, service extraction, EU region, AI governance, FinOps, white-label, 500k-direction hardening | [phase-6-enterprise-scale-months-31-36](./phase-6-enterprise-scale-months-31-36/PLAN.md) |
 
 Overall progress is tracked in [PROGRESS.md](./PROGRESS.md).
 
-The AI Data Analyst has its own cross-phase specification:
-[ANALYST-FEATURE-PARITY.md](./ANALYST-FEATURE-PARITY.md) — target feature
-parity with Julius AI's data-analysis product, built on **LangGraph +
-LangChain (JS)** as the committed agent framework (decision, not evaluation).
+Cross-phase specifications (read alongside the phase plans):
+
+| Document | Covers |
+|----------|--------|
+| [ARCHITECTURE-SAAS.md](./ARCHITECTURE-SAAS.md) | Tenancy model, Cloudflare edge, API gateway tier, ALB/ECS/EC2 compute, S3 layout, databases, event bus, caching, VPC/environments, Terraform + CI/CD, background processing, security, observability, capacity/cost model, request flows, scaling runbook |
+| [AI-PLATFORM-LANGGRAPH.md](./AI-PLATFORM-LANGGRAPH.md) | The shared LangGraph + LangChain platform: graph catalogue (Analyst, IntentRouter, DashboardPlanner, ReportComposer, CleaningAdvisor, ConnectorMapper, MonitorExplainer, Verify/Clarify subgraphs), model adapter, tool registry, memory, guardrails, evals, scaling |
+| [ANALYST-FEATURE-PARITY.md](./ANALYST-FEATURE-PARITY.md) | Julius-class AI Data Analyst feature matrix mapped to epics |
+| [UI-UX-DESIGN.md](./UI-UX-DESIGN.md) | Information architecture, app shell, design system, wireframes for Home, Datahouse, Studio, Analyst, Power BI, Reports, Task Center, Integrations, Settings; channel UX; responsive/desktop; a11y gates |
 
 ---
 

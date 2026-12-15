@@ -29,12 +29,20 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E1.8 | Web shell, routing, design tokens | L | pending | |
 | E1.9 | Observability baseline | M | pending | |
 | E1.10 | Staging/prod infrastructure | M | pending | |
+| E1.11 | Edge, tenancy context, API primitives | M | pending | |
+| E1.12 | Realtime events and notifications v0 | M | pending | |
+| E1.13 | AI platform groundwork | M | pending | |
+| E1.14 | Ingestion breadth and safety | M | pending | |
 | E2.1 | Dashboard Studio v2 | XL | pending | |
 | E2.2 | AI Data Analyst v1 (LangGraph + LangChain) | XL | pending | |
 | E2.3 | Power BI at scale + PBIX via Fabric | XL | pending | |
 | E2.4 | Datahouse v2 (transforms, lineage, permissions) | L | pending | |
 | E2.5 | Web experience (Studio, Analyst, Power BI) | L | pending | |
 | E2.6 | AI platform hygiene | M | pending | |
+| E2.7 | Agents runtime, Planner/Advisor graphs, AI tracing | L | pending | |
+| E2.8 | Sharing and collaboration v1 | M | pending | |
+| E2.9 | Templates, samples, onboarding v1 | S | pending | |
+| E2.10 | Performance engineering | M | pending | |
 | E3.1 | Document generation engine | XL | pending | |
 | E3.2 | Report composition | L | pending | |
 | E3.3 | Python sandbox | XL | pending | |
@@ -42,6 +50,10 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E3.5 | Email channel | XL | pending | |
 | E3.6 | Platform scale-out | L | pending | |
 | E3.7 | Security and ops maturity | M | pending | |
+| E3.8 | Domain event bus | M | pending | |
+| E3.9 | Flags, canary, preview environments | M | pending | |
+| E3.10 | Data quality expectations | M | pending | |
+| E3.11 | Realtime service split | S | pending | |
 | E4.1 | Unified Task layer | L | pending | |
 | E4.2 | WhatsApp channel | XL | pending | |
 | E4.3 | Workflows, schedules, monitors | L | pending | |
@@ -50,12 +62,19 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E4.6 | Semantic layer / metrics | L | pending | |
 | E4.7 | Data platform scaling + Postgres decision | L | pending | |
 | E4.8 | Web (Task Center, Integrations, Metrics) | L | pending | |
+| E4.9 | API gateway tier | M | pending | |
+| E4.10 | Collaboration v2 (CRDT co-editing) | L | pending | |
+| E4.11 | Unified notifications and activity | M | pending | |
+| E4.12 | Mobile PWA viewer and approvals | M | pending | |
 | E5.1 | Shared core extraction | XL | pending | |
 | E5.2 | Desktop local engine (Rust) | XL | pending | |
 | E5.3 | Desktop experiences | L | pending | |
 | E5.4 | Local Python sandbox | L | pending | |
 | E5.5 | Cloud link / project transfer | M | pending | |
 | E5.6 | Web quality (a11y, perf, docs) | M | pending | |
+| E5.7 | Desktop MCP client and local connectors | M | pending | |
+| E5.8 | Multi-region readiness | M | pending | |
+| E5.9 | Embedded analytics SDK v0 | M | pending | |
 | E6.1 | Orgs, RBAC, SSO, SCIM | XL | pending | |
 | E6.2 | Governance | L | pending | |
 | E6.3 | Billing, quotas, metering | L | pending | |
@@ -63,6 +82,10 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E6.5 | Service extraction and scale | XL | pending | |
 | E6.6 | Security, compliance, testing | L | pending | |
 | E6.7 | Completeness and polish | M | pending | |
+| E6.8 | EU region / multi-region | L | pending | |
+| E6.9 | AI governance | M | pending | |
+| E6.10 | FinOps and unit economics | S | pending | |
+| E6.11 | White-label, custom domains, embeds GA | M | pending | |
 
 ## ADR index (create files in `docs/adr/` as decisions are made)
 
@@ -102,3 +125,5 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | 0033 | Authorization model | 6 | proposed |
 | 0034 | Identity stack (build vs. buy) | 6 | proposed |
 | 0035 | Service extraction decisions | 6 | proposed |
+| 0036 | AI tracing platform (LangSmith vs. Langfuse) | 2 | proposed |
+| 0037 | API gateway tier (AWS HTTP API vs. ALB-only vs. Kong/Envoy) | 4 | proposed |
