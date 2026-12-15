@@ -1,6 +1,8 @@
 const { sanitizeName, makeUniqueName, toNumericValue } = require('./tmdlBuilderHelpers');
 
 const NULL_TOKENS = new Set(['', 'n/a', 'na', 'null', 'none', 'nil', '--', '-']);
+const TYPE_TOLERANCE_MIN_ROWS = 20;
+const TYPE_TOLERANCE_RATIO = 0.02;
 
 const MONTH_MAP = {
   jan: 1, january: 1,
@@ -130,6 +132,27 @@ function buildPowerQueryM(tableName, columns, options) {
   return `// Power Query M Transformation Pipeline for ${tableName}\nlet\n${steps.join(',\n')}\nin\n    Typed`;
 }
 
+const escapeMString = (val) => String(val).replace(/"/g, '""');
+
+/**
+ * Power Query partition for a staged CSV data file. The folder comes from the
+ * DocDash_DataFolder model parameter so the project can be opened from any location.
+ */
+function buildFileBackedPowerQueryM(tableName, columns, dataFileName, parameterName = 'DocDash_DataFolder') {
+  const colTypeList = columns
+    .map((c) => `{"${escapeMString(c.colName)}", ${toPowerQueryMType(c.daxType)}}`)
+    .join(', ');
+  return [
+    `// DocDash staged data partition for ${tableName}`,
+    'let',
+    `    Source = Csv.Document(File.Contents(${parameterName} & "\\${escapeMString(dataFileName)}"), [Delimiter=",", Columns=${columns.length}, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),`,
+    '    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),',
+    `    Typed = Table.TransformColumnTypes(Promoted, {${colTypeList}}, "en-US")`,
+    'in',
+    '    Typed',
+  ].join('\n');
+}
+
 /**
  * Profiles, cleans, and types a single tabular dataset.
  */
@@ -203,34 +226,35 @@ function profileAndCleanTable({ rawTitle, headers, rows, tablePrefix, usedTableN
     const rawHeader = String(h || '');
     const idLikeHeader = /(id|code|zip|postal|sku|phone|account|invoice)$/i.test(rawHeader.trim());
 
-    let allBool = nonEmpty.length > 0;
-    let allDate = opts.detectDates && nonEmpty.length > 0;
-    let allInt = nonEmpty.length > 0;
-    let allNum = nonEmpty.length > 0;
+    // Columns with enough values tolerate a small share of malformed cells (they are blanked
+    // during export) instead of demoting the whole column to text.
+    const typeTolerance = nonEmpty.length >= TYPE_TOLERANCE_MIN_ROWS ? Math.floor(nonEmpty.length * TYPE_TOLERANCE_RATIO) : 0;
+    let boolFailures = 0;
+    let dateFailures = 0;
+    let numFailures = 0;
+    let nonIntegerCount = 0;
+    let zeroPaddedId = false;
     let sawCurrencyOrPercent = false;
 
     for (const v of nonEmpty) {
       const s = String(v).trim();
-      if (s.toLowerCase() !== 'true' && s.toLowerCase() !== 'false') {
-        allBool = false;
-      }
-      if (allDate && !parseDateLike(s)) {
-        allDate = false;
-      }
+      if (s.toLowerCase() !== 'true' && s.toLowerCase() !== 'false') boolFailures += 1;
+      if (opts.detectDates && dateFailures <= typeTolerance && !parseDateLike(s)) dateFailures += 1;
       // Preserve zero-padded IDs/ZIPs (e.g. "00412") as strings
-      if (/^0\d+$/.test(s) && (!allNum || idLikeHeader || s.length >= 3)) {
-        allInt = false;
-        allNum = false;
-      }
+      if (/^0\d+$/.test(s) && (idLikeHeader || s.length >= 3)) zeroPaddedId = true;
       const n = typeof v === 'number' ? v : (opts.stripCurrency ? toNumericValue(s) : (Number.isFinite(Number(s)) && s !== '' ? Number(s) : null));
       if (n === null || !Number.isFinite(n)) {
-        allInt = false;
-        allNum = false;
+        numFailures += 1;
       } else {
         if (/[$₹€£%,KMB]/i.test(s)) sawCurrencyOrPercent = true;
-        if (!Number.isInteger(n)) allInt = false;
+        if (!Number.isInteger(n)) nonIntegerCount += 1;
       }
     }
+
+    const allBool = nonEmpty.length > 0 && boolFailures === 0;
+    const allDate = opts.detectDates && nonEmpty.length > 0 && dateFailures <= typeTolerance;
+    const allNum = nonEmpty.length > 0 && !zeroPaddedId && numFailures <= typeTolerance;
+    const allInt = allNum && nonIntegerCount === 0;
 
     let tmdlType = 'string';
     let daxType = 'STRING';
@@ -484,9 +508,13 @@ function profileDashboardTables(dashboard, options = {}, customCleaningRules = n
 }
 
 module.exports = {
+  NULL_TOKENS,
   parseDateLike,
   profileAndCleanTable,
   profileDashboardTables,
   applyCustomCleaningRules,
   buildPowerQueryM,
+  buildFileBackedPowerQueryM,
+  matchesRowFilter,
+  toPowerQueryMType,
 };

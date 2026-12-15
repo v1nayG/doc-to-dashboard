@@ -6,6 +6,8 @@ const { retrieveChunks } = require('../services/retrieval');
 const { recordUsage, summarizeUsage } = require('../services/usageService');
 const { uploadJobs } = require('../services/jobQueue');
 const { exportPowerBiProjectBuffer, getStandalonePbiviz, previewPowerBiPipeline } = require('../services/powerbi/pbipPackager');
+const { enqueuePowerBiExport, getPowerBiExportJob, openExportArtifact } = require('../services/powerbi/exportJobs');
+const fs = require('fs');
 
 const MAX_DOCUMENTS = 5;
 const GRAPH_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -116,17 +118,20 @@ const resolveOwnedDashboard = async (req) => {
     return { errorStatus: 400, error: 'Dashboard payload or documentId is required.' };
 };
 
+const parseExportOptions = (req) => ({
+    mode: typeof req.body?.mode === 'string' ? req.body.mode : 'hybrid',
+    chartTypes: req.body?.chartTypes && typeof req.body.chartTypes === 'object' ? req.body.chartTypes : {},
+    pipelineConfig: req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {},
+});
+
 const exportPowerBi = async (req, res) => {
     try {
         const resolved = await resolveOwnedDashboard(req);
         if (resolved.error) return res.status(resolved.errorStatus).json({ error: resolved.error });
         const dashboard = resolved.dashboard;
+        const { mode, chartTypes, pipelineConfig } = parseExportOptions(req);
 
-        const mode = typeof req.body?.mode === 'string' ? req.body.mode : 'hybrid';
-        const chartTypes = req.body?.chartTypes && typeof req.body.chartTypes === 'object' ? req.body.chartTypes : {};
-        const pipelineConfig = req.body?.pipelineConfig && typeof req.body.pipelineConfig === 'object' ? req.body.pipelineConfig : {};
-
-        const result = await exportPowerBiProjectBuffer({ dashboard, mode, chartTypes, pipelineConfig });
+        const result = await exportPowerBiProjectBuffer({ dashboard, userId: req.user._id, mode, chartTypes, pipelineConfig });
         res.setHeader('Content-Type', 'application/zip');
         res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
         res.setHeader('X-PowerBI-Project', result.projectSlug);
@@ -136,6 +141,46 @@ const exportPowerBi = async (req, res) => {
         console.error('Power BI export failed:', error.message);
         return res.status(500).json({ error: 'Could not generate Power BI export.' });
     }
+};
+
+// Queues a streamed export for large datasets; clients poll the job and then download the artifact.
+const startPowerBiExportJob = async (req, res) => {
+    try {
+        const resolved = await resolveOwnedDashboard(req);
+        if (resolved.error) return res.status(resolved.errorStatus).json({ error: resolved.error });
+        const { mode, chartTypes, pipelineConfig } = parseExportOptions(req);
+        const job = enqueuePowerBiExport({ ownerId: req.user._id, dashboard: resolved.dashboard, mode, chartTypes, pipelineConfig });
+        return res.status(202).json({ jobId: job.id, status: job.status, progress: job.progress });
+    } catch (error) {
+        console.error('Power BI export job failed to start:', error.message);
+        return res.status(500).json({ error: 'Could not start Power BI export.' });
+    }
+};
+
+const getPowerBiExportJobStatus = (req, res) => {
+    const job = getPowerBiExportJob(req.params.id, req.user._id);
+    if (!job) return res.status(404).json({ error: 'Export job not found.' });
+    res.json(job);
+};
+
+const downloadPowerBiExport = (req, res) => {
+    const job = getPowerBiExportJob(req.params.id, req.user._id);
+    if (!job) return res.status(404).json({ error: 'Export job not found.' });
+    if (job.status !== 'completed') return res.status(409).json({ error: `Export is ${job.status}.`, status: job.status });
+    const artifact = openExportArtifact(req.params.id, req.user._id);
+    if (!artifact) return res.status(410).json({ error: 'Export file has expired. Start a new export.' });
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Length', artifact.size);
+    res.setHeader('Content-Disposition', `attachment; filename="${artifact.filename}"`);
+    res.setHeader('X-PowerBI-Project', job.result?.projectSlug || '');
+    res.setHeader('X-PowerBI-Custom-Visual', job.result?.meta?.usesCustomVisual ? 'true' : 'false');
+    const stream = fs.createReadStream(artifact.filePath);
+    stream.on('error', () => {
+        if (!res.headersSent) res.status(500).json({ error: 'Could not read export file.' });
+        else res.destroy();
+    });
+    stream.pipe(res);
 };
 
 const exportPowerBiCustomVisual = async (req, res) => {
@@ -160,6 +205,7 @@ const previewPowerBi = async (req, res) => {
         const stagePrompts = req.body?.stagePrompts && typeof req.body.stagePrompts === 'object' ? req.body.stagePrompts : {};
         const preview = await previewPowerBiPipeline({
             dashboard: resolved.dashboard,
+            userId: req.user._id,
             pipelineConfig,
             useAI,
             aiStage,
@@ -172,4 +218,15 @@ const previewPowerBi = async (req, res) => {
     }
 };
 
-module.exports = { analyze, buildGraph, search, usage, exportPowerBi, exportPowerBiCustomVisual, previewPowerBi };
+module.exports = {
+    analyze,
+    buildGraph,
+    search,
+    usage,
+    exportPowerBi,
+    exportPowerBiCustomVisual,
+    previewPowerBi,
+    startPowerBiExportJob,
+    getPowerBiExportJobStatus,
+    downloadPowerBiExport,
+};

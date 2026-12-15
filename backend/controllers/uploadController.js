@@ -8,6 +8,7 @@ const { embedTexts, embeddingsEnabled, resolveEmbeddingProvider } = require('../
 const { upsertDocumentChunks } = require('../services/vectorStore');
 const { recordUsage } = require('../services/usageService');
 const { uploadJobs } = require('../services/jobQueue');
+const { persistUploadedDataset } = require('../services/powerbi/datasetRegistry');
 const Document = require('../models/Document');
 const mongoose = require('mongoose');
 
@@ -60,6 +61,19 @@ const extractSingleFileDashboard = async (context, file) => {
         dashboardData.fileName = file.originalname;
         dashboardData.fileSize = file.size;
         dashboardData.processedAt = new Date().toISOString();
+
+        // Keep the raw tabular source so Power BI exports can stream the full dataset later.
+        try {
+            const dataset = await persistUploadedDataset({
+                userId: context.user?._id,
+                filePath,
+                originalName: file.originalname,
+                size: file.size,
+            });
+            if (dataset) dashboardData.datasetSources = [dataset];
+        } catch (datasetError) {
+            console.warn(`[Upload] Dataset retention skipped for "${file.originalname}": ${datasetError.message}`);
+        }
 
         return {
             success: true,
@@ -237,6 +251,7 @@ const processBatch = async (context, files, onProgress = () => {}) => {
     mergedDashboard.processedAt = new Date().toISOString();
     mergedDashboard.aiProvider = succeeded[0].dashboardData.aiProvider;
     mergedDashboard.aiModel = succeeded[0].dashboardData.aiModel;
+    mergedDashboard.datasetSources = succeeded.flatMap(item => item.dashboardData.datasetSources || []);
     if (errors.length) {
         mergedDashboard._warnings = errors.map(err => `${err.fileName}: ${err.error}`);
     }

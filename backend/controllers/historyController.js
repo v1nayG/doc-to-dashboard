@@ -1,6 +1,7 @@
 const Document = require('../models/Document');
 const mongoose = require('mongoose');
 const { deleteDocumentChunks } = require('../services/vectorStore');
+const { deleteStoredDatasets } = require('../services/powerbi/datasetRegistry');
 
 const isConnected = () => mongoose.connection.readyState === 1;
 
@@ -40,6 +41,8 @@ const deleteDocument = async (req, res) => {
         const doc = await Document.findOneAndDelete({ _id: req.params.id, user: req.user._id });
         if (!doc) return res.status(404).json({ error: 'Document not found or unauthorized' });
         await deleteDocumentChunks({ userId: req.user._id, documentId: req.params.id });
+        const datasetIds = (doc.dashboardData?.datasetSources || []).map(source => source?.id).filter(Boolean);
+        if (datasetIds.length) await deleteStoredDatasets({ userId: req.user._id, ids: datasetIds }).catch(() => {});
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });

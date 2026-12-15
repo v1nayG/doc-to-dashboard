@@ -26,6 +26,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
   const [chartTypes, setChartTypes] = useState({})
   const [applyToAll, setApplyToAll] = useState(false)
   const [pbiNotice, setPbiNotice] = useState(null)
+  const [pbiProgress, setPbiProgress] = useState(null)
   const [pbiStudioOpen, setPbiStudioOpen] = useState(false)
 
   useEffect(() => {
@@ -157,18 +158,45 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
     return match ? match[1] : fallback
   }
 
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  // Large exports stream through a background job; poll until the ZIP is ready, then download it.
+  const runPowerBIExportJob = async (payload) => {
+    const start = await axios.post(`${API_BASE}/insights/export/powerbi/jobs`, payload)
+    const jobId = start.data?.jobId
+    if (!jobId) throw new Error('Export job did not start.')
+    const deadline = Date.now() + 30 * 60 * 1000
+    let delay = 1000
+    while (Date.now() < deadline) {
+      await sleep(delay)
+      delay = Math.min(delay * 1.5, 5000)
+      const { data: job } = await axios.get(`${API_BASE}/insights/export/powerbi/jobs/${jobId}`)
+      const phase = job?.progress?.phase
+      const rows = job?.progress?.rows
+      setPbiProgress(phase ? `${phase}${rows ? ` · ${Number(rows).toLocaleString()} rows` : ''}` : job?.status || 'queued')
+      if (job?.status === 'completed') {
+        return axios.get(`${API_BASE}/insights/export/powerbi/jobs/${jobId}/download`, { responseType: 'blob' })
+      }
+      if (job?.status === 'failed') throw new Error(job.error || 'Power BI export failed.')
+    }
+    throw new Error('Power BI export timed out.')
+  }
+
   const handleExportPowerBI = async (mode = 'hybrid', pipelineConfig = {}) => {
     setExporting(true)
     setPbiNotice(null)
+    setPbiProgress('queued')
     try {
       const payload = currentData?._id && !currentData?.isEdited
         ? { documentId: currentData._id, mode, chartTypes, pipelineConfig }
         : { dashboard: currentData, mode, chartTypes, pipelineConfig }
-      const response = await axios.post(
-        `${API_BASE}/insights/export/powerbi`,
-        payload,
-        { responseType: 'blob' }
-      )
+      let response
+      try {
+        response = await runPowerBIExportJob(payload)
+      } catch (jobErr) {
+        if (jobErr.response?.status !== 404) throw jobErr
+        response = await axios.post(`${API_BASE}/insights/export/powerbi`, payload, { responseType: 'blob' })
+      }
       const fallbackName = `${(currentData.title || 'DocDash_Report').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pbip.zip`
       const filename = readFilenameHeader(response.headers?.['content-disposition'], fallbackName)
       const slug = response.headers?.['x-powerbi-project'] || filename.replace(/\.pbip\.zip$/i, '')
@@ -176,7 +204,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       triggerBlobDownload(new Blob([response.data], { type: 'application/zip' }), filename)
       setPbiNotice({ filename, slug, mode, usesCustom })
     } catch (err) {
-      let msg = 'Failed to export Power BI project.'
+      let msg = err.message || 'Failed to export Power BI project.'
       if (err.response?.data instanceof Blob) {
         try {
           const parsed = JSON.parse(await err.response.data.text())
@@ -188,6 +216,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       alert(msg)
     } finally {
       setExporting(false)
+      setPbiProgress(null)
     }
   }
 
@@ -283,7 +312,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
               disabled={exporting}
             >
               {exporting ? <ThinkingOrb state="shaping" size={20} theme="auto" aria-label="Exporting dashboard" /> : <Download size={15} strokeWidth={2} />}
-              {exporting ? 'Exporting…' : 'Export'}
+              {exporting ? (pbiProgress ? `Exporting… ${pbiProgress}` : 'Exporting…') : 'Export'}
               <ChevronDown 
                 size={14} 
                 strokeWidth={2} 

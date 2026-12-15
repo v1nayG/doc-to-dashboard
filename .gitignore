@@ -139,3 +139,7 @@ dist
 .vectordb/
 backend/.vectordb/
 backend/uploads/
+
+# Retained tabular datasets & staged Power BI export artifacts
+backend/.datasets/
+backend/.exports/

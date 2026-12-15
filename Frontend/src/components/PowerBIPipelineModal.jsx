@@ -308,6 +308,12 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
                     </button>
                   </div>
 
+                  {preview.datasets?.skipped?.length > 0 && (
+                    <div className="pbi-empty-note">
+                      {preview.datasets.skipped.length} attached dataset(s) were skipped: {preview.datasets.skipped.map((s) => `${s.name || s.id || s.kind} — ${s.reason}`).join('; ')}
+                    </div>
+                  )}
+
                   {preview.tables.length === 0 ? (
                     <div className="pbi-empty-note">
                       No data tables were extracted in this document — charts and KPIs will still export into Power BI.
@@ -318,7 +324,11 @@ export default function PowerBIPipelineModal({ dashboard, onClose, onExport }) {
                         <div className="pbi-section-head">
                           <div>
                             <strong>{t.tableName}</strong>
-                            <span className="pbi-muted"> · {t.rowCount} rows · {t.columns.length} columns</span>
+                            <span className="pbi-muted">
+                              {' · '}{t.rowCountIsEstimate ? `${Number(t.rowCount).toLocaleString()}+ rows (sampled)` : `${Number(t.rowCount).toLocaleString()} rows`}
+                              {' · '}{t.columns.length} columns
+                              {t.sourceKind && t.sourceKind !== 'inline' ? ` · streamed from ${t.sourceKind === 'mcp' ? 'MCP' : 'uploaded file'}${t.sourceName ? ` (${t.sourceName})` : ''}` : ''}
+                            </span>
                           </div>
                           <button
                             type="button"

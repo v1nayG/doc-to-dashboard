@@ -9,21 +9,28 @@ function normalizeKeyName(name) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+const FULL_DAY_RANGE_LIMIT_DAYS = 7400;
+
 /**
  * Generates a Dim_Calendar date table covering all detected date values across profiled tables.
+ * File-backed tables contribute their streamed min/max `dateRanges` instead of in-memory rows.
  */
 function buildDimCalendar(profiledTables) {
   const dateStrings = new Set();
   for (const tbl of profiledTables) {
     tbl.columns.forEach((col, cIdx) => {
       if (!col.isDate) return;
-      for (const row of tbl.rows) {
+      for (const row of tbl.rows || []) {
         const val = String(row[cIdx] || '').trim();
         if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
           dateStrings.add(val);
         }
       }
     });
+    for (const range of Object.values(tbl.dateRanges || {})) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(range?.min || '')) dateStrings.add(range.min);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(range?.max || '')) dateStrings.add(range.max);
+    }
   }
 
   if (dateStrings.size === 0) return null;
@@ -35,9 +42,10 @@ function buildDimCalendar(profiledTables) {
   const end = new Date(`${maxIso}T00:00:00Z`);
   const diffDays = Math.round((end - start) / 86400000);
 
-  // If range <= 400 days, emit every calendar day; otherwise emit all observed dates + month starts
+  // Emit every calendar day for spans up to ~20 years so every fact date has a dimension row;
+  // beyond that fall back to observed dates + month starts.
   const finalDates = new Set(sorted);
-  if (diffDays >= 0 && diffDays <= 400) {
+  if (diffDays >= 0 && diffDays <= FULL_DAY_RANGE_LIMIT_DAYS) {
     for (let d = 0; d <= diffDays; d++) {
       const cur = new Date(start.getTime() + d * 86400000);
       finalDates.add(cur.toISOString().slice(0, 10));
@@ -106,6 +114,18 @@ function addActiveEdge(adj, a, b) {
 }
 
 /**
+ * A column may sit on the "one" side only if it is unique across the whole table.
+ * Streamed tables expose only a sample in `rows`, so they must carry proof from the
+ * full pass (`isUniqueFull`); inline tables are checked against their complete rows.
+ */
+function isProvenUnique(table, column, valueSet, values) {
+  if (table.isFileBacked || table.sourceKind === 'file' || table.sourceKind === 'mcp') {
+    return column.isUniqueFull === true;
+  }
+  return valueSet.size === values.length && valueSet.size >= 2;
+}
+
+/**
  * Detects valid * : 1 / 1 : 1 relationships across profiled tables and Dim_Calendar,
  * marking edges that would introduce filter cycles/ambiguity as isActive: false.
  */
@@ -157,10 +177,10 @@ function detectRelationships(profiledTables, dimCalendar = null, aiSuggestedLink
 
       for (const cA of tA.columns) {
         if (cA.isDate || cA.daxType === 'DOUBLE' || cA.daxType === 'BOOLEAN') continue;
-        const valsA = tA.rows.map((r) => String(r[cA.colIdx] ?? '').trim()).filter(Boolean);
+        const valsA = (tA.rows || []).map((r) => String(r[cA.colIdx] ?? '').trim()).filter(Boolean);
         if (valsA.length === 0) continue;
         const setA = new Set(valsA);
-        const uniqueA = setA.size === valsA.length && setA.size >= 2;
+        const uniqueA = isProvenUnique(tA, cA, setA, valsA);
 
         for (const cB of tB.columns) {
           if (cB.isDate || cB.daxType === 'DOUBLE' || cB.daxType === 'BOOLEAN') continue;
@@ -173,10 +193,10 @@ function detectRelationships(profiledTables, dimCalendar = null, aiSuggestedLink
 
           if (!exactOrNormMatch && !aiHinted) continue;
 
-          const valsB = tB.rows.map((r) => String(r[cB.colIdx] ?? '').trim()).filter(Boolean);
+          const valsB = (tB.rows || []).map((r) => String(r[cB.colIdx] ?? '').trim()).filter(Boolean);
           if (valsB.length === 0) continue;
           const setB = new Set(valsB);
-          const uniqueB = setB.size === valsB.length && setB.size >= 2;
+          const uniqueB = isProvenUnique(tB, cB, setB, valsB);
 
           // At least one side must be a unique 1-side key for a valid * : 1 / 1 : 1 Power BI relationship
           if (!uniqueA && !uniqueB) continue;

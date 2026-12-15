@@ -7,9 +7,11 @@ const {
   inferUnitFromDisplay,
   formatDaxCell,
 } = require('./tmdlBuilderHelpers');
-const { profileDashboardTables } = require('./dataProfiler');
+const { profileDashboardTables, buildFileBackedPowerQueryM } = require('./dataProfiler');
 const { buildDimCalendar, detectRelationships, buildRelationshipsTmdl } = require('./relationshipDetector');
 const { synthesizeTableMeasures } = require('./daxSynthesizer');
+
+const DATA_FOLDER_PARAMETER = 'DocDash_DataFolder';
 
 function buildDataTableExpression(colDefs, rows) {
   const safeRows = rows.length
@@ -22,7 +24,7 @@ function buildDataTableExpression(colDefs, rows) {
   return `DATATABLE ( ${schemaArgs}, { ${rowLiterals} } )`;
 }
 
-function buildTableTmdl({ tableName, columns, measures = [], rows }) {
+function buildTableTmdl({ tableName, columns, measures = [], rows, powerQueryM = null }) {
   const lines = [`table ${tableName}`, `\tlineageTag: ${crypto.randomUUID()}`, ''];
 
   for (const col of columns) {
@@ -33,7 +35,8 @@ function buildTableTmdl({ tableName, columns, measures = [], rows }) {
     if (col.isHidden) lines.push(`\t\tisHidden`);
     lines.push(`\t\tlineageTag: ${crypto.randomUUID()}`);
     lines.push(`\t\tsummarizeBy: ${col.summarizeBy || (col.tmdlType === 'string' || col.tmdlType === 'dateTime' ? 'none' : 'sum')}`);
-    lines.push(`\t\tsourceColumn: [${col.colName}]`);
+    // Import (M) partitions bind to the query's output column name; calculated tables use the DAX [Col] form.
+    lines.push(powerQueryM ? `\t\tsourceColumn: ${col.colName}` : `\t\tsourceColumn: [${col.colName}]`);
     if (col.sortByColumn) lines.push(`\t\tsortByColumn: ${col.sortByColumn}`);
     lines.push('');
     lines.push('\t\tannotation SummarizationSetBy = Automatic');
@@ -47,6 +50,19 @@ function buildTableTmdl({ tableName, columns, measures = [], rows }) {
     lines.push('');
   }
 
+  if (powerQueryM) {
+    // File-backed tables load from the staged CSV through Power Query instead of a DAX literal.
+    lines.push(`\tpartition ${tableName} = m`);
+    lines.push(`\t\tmode: import`);
+    lines.push(`\t\tsource =`);
+    for (const mLine of String(powerQueryM).split('\n')) {
+      if (mLine.startsWith('//')) continue;
+      lines.push(`\t\t\t\t${mLine}`);
+    }
+    lines.push('');
+    return lines.join('\n');
+  }
+
   const daxSource = buildDataTableExpression(columns, rows);
   lines.push(`\tpartition ${tableName} = calculated`);
   lines.push(`\t\tmode: import`);
@@ -54,6 +70,17 @@ function buildTableTmdl({ tableName, columns, measures = [], rows }) {
   lines.push('');
 
   return lines.join('\n');
+}
+
+function buildDataFolderExpressionTmdl(parameterName, defaultFolder) {
+  const escaped = String(defaultFolder).replace(/"/g, '""');
+  return [
+    `expression ${parameterName} = "${escaped}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]`,
+    `\tlineageTag: ${crypto.randomUUID()}`,
+    '',
+    '\tannotation PBI_ResultType = Text',
+    '',
+  ].join('\n');
 }
 
 function kpiFormatString(unit) {
@@ -67,8 +94,9 @@ function kpiFormatString(unit) {
 /**
  * Runs Stages 1-3 (Profiling/Cleaning, Relationships/Calendar, DAX Synthesis)
  * and builds the complete SemanticModel TMDL folder structure in memory.
+ * `stagedTables` are pre-streamed dataset tables (see dataStaging.js) appended to the model.
  */
-function buildSemanticModel(dashboard, pipelineConfig = {}) {
+function buildSemanticModel(dashboard, pipelineConfig = {}, { stagedTables = [] } = {}) {
   const title = String(dashboard?.title || 'DocDash Report').trim() || 'DocDash Report';
   const kpis = Array.isArray(dashboard?.kpis) ? dashboard.kpis : [];
   const charts = Array.isArray(dashboard?.charts) ? dashboard.charts : [];
@@ -208,12 +236,39 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
 
   // 3. Stage 1: Profile & Clean Data_* tables (+ optional user custom cleaning rules)
   const cleaningOptions = pipelineConfig.cleaningOptions || {};
-  const { profiledTables, summary: profilingSummary } = profileDashboardTables(
+  const { profiledTables: inlineTables, summary: inlineSummary } = profileDashboardTables(
     dashboard,
     cleaningOptions,
     pipelineConfig.customCleaningRules || null
   );
-  profiledTables.forEach((pt) => usedTableNames.add(pt.tableName.toLowerCase()));
+  inlineTables.forEach((pt) => usedTableNames.add(pt.tableName.toLowerCase()));
+
+  // 3b. Append streamed dataset tables, renaming on collision with inline tables.
+  const dataFolderParameter = DATA_FOLDER_PARAMETER;
+  const stagedProfiled = (Array.isArray(stagedTables) ? stagedTables : []).map((st) => {
+    if (!usedTableNames.has(st.tableName.toLowerCase())) {
+      usedTableNames.add(st.tableName.toLowerCase());
+      return st;
+    }
+    const renamed = makeUniqueName(st.tableName, usedTableNames);
+    return {
+      ...st,
+      tableName: renamed,
+      powerQueryM: st.isFileBacked
+        ? buildFileBackedPowerQueryM(renamed, st.columns, st.dataFileName, dataFolderParameter)
+        : st.powerQueryM,
+    };
+  });
+  const profiledTables = [...inlineTables, ...stagedProfiled];
+  const profilingSummary = {
+    ...inlineSummary,
+    tableCount: profiledTables.length,
+    totalRows: profiledTables.reduce((s, t) => s + (t.rowCount || 0), 0),
+    totalDuplicatesRemoved: profiledTables.reduce((s, t) => s + (t.duplicateRowsRemoved || 0), 0),
+    dateColumnsFound: profiledTables.reduce((s, t) => s + t.columns.filter((c) => c.isDate).length, 0),
+    streamedTableCount: stagedProfiled.length,
+    fileBackedTableCount: stagedProfiled.filter((t) => t.isFileBacked).length,
+  };
 
   // 4. Stage 2: Dim_Calendar + Relationships
   const shouldGenerateCalendar = pipelineConfig.generateCalendar !== false;
@@ -238,6 +293,7 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
   });
 
   const tableMeta = [];
+  const dataFiles = [];
   profiledTables.forEach((pt, idx) => {
     tableNames.push(pt.tableName);
     const tblMeasures = measuresByTable.get(pt.tableName) || [];
@@ -246,15 +302,24 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
       columns: pt.columns,
       measures: tblMeasures,
       rows: pt.rows,
+      powerQueryM: pt.isFileBacked ? pt.powerQueryM : null,
     });
+    if (pt.isFileBacked && pt.dataFile) {
+      dataFiles.push({ tableName: pt.tableName, fileName: pt.dataFileName, path: pt.dataFile, bytes: pt.dataBytes || 0, rowCount: pt.rowCount });
+    }
     tableMeta.push({
       index: idx,
       title: pt.displayTitle,
       tableName: pt.tableName,
       columns: pt.columns,
       rowCount: pt.rowCount,
+      rowCountIsEstimate: Boolean(pt.rowCountIsEstimate),
       cleaningLog: pt.cleaningLog,
       powerQueryM: pt.powerQueryM,
+      isFileBacked: Boolean(pt.isFileBacked),
+      dataFileName: pt.dataFileName || null,
+      sourceName: pt.sourceName || null,
+      sourceKind: pt.sourceKind || 'inline',
     });
   });
 
@@ -266,6 +331,12 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
       measures: [],
       rows: dimCalendar.rows,
     });
+  }
+
+  const usesDataFolder = dataFiles.length > 0;
+  const dataFolderDefault = String(pipelineConfig.dataFolder || 'C:\\DocDashData').trim() || 'C:\\DocDashData';
+  if (usesDataFolder) {
+    files['definition/expressions.tmdl'] = buildDataFolderExpressionTmdl(dataFolderParameter, dataFolderDefault);
   }
 
   const relationshipsTmdl = buildRelationshipsTmdl(relationships);
@@ -328,6 +399,7 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
     '',
     ...tableNames.map((t) => `ref table ${t}`),
     '',
+    ...(usesDataFolder ? [`ref expression ${dataFolderParameter}`, ''] : []),
     'ref cultureInfo en-US',
     '',
   ];
@@ -346,11 +418,16 @@ function buildSemanticModel(dashboard, pipelineConfig = {}) {
       relationships,
       synthesizedMeasures: allMeasures,
       profilingSummary,
+      dataFiles,
+      usesDataFolder,
+      dataFolderParameter: usesDataFolder ? dataFolderParameter : null,
+      dataFolderDefault: usesDataFolder ? dataFolderDefault : null,
     },
   };
 }
 
 module.exports = {
+  DATA_FOLDER_PARAMETER,
   buildSemanticModel,
   sanitizeName,
   escapeDaxString,

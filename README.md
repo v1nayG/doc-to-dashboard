@@ -292,3 +292,25 @@ KEEP_ALIVE_INTERVAL_MS=600000
 | `POST /api/insights/analysis` | Deterministic stats, anomalies, correlations, and KPI deltas |
 | `GET /api/insights/search?q=` | Hybrid persistent vector + BM25 search across recent documents |
 | `GET /api/insights/usage/me` | Per-user token usage summary and job-queue stats |
+| `POST /api/insights/export/powerbi/preview` | Power BI Pipeline Studio preview: cleaning, relationships, DAX, attached datasets (sampled) |
+| `POST /api/insights/export/powerbi/jobs` -> `GET .../jobs/:id` -> `GET .../jobs/:id/download` | Queued, streamed Power BI project export for large datasets |
+| `POST /api/insights/export/powerbi` | Synchronous Power BI project export (small dashboards) |
+| `GET /api/insights/export/powerbi/visual` | Download the compiled DocDash Universal custom visual (`.pbiviz`) |
+
+---
+
+## Power BI Export at Scale
+
+The Power BI exporter produces a Power BI Project (`.pbip` ZIP) containing a TMDL semantic model, a PBIR report, and the DocDash custom visual. It is designed to handle production-sized datasets rather than only the AI-extracted sample tables:
+
+- **Full-fidelity data sources** — Tabular uploads (CSV, XLS/XLSX, JSON, NDJSON) are retained per user under `DATASET_STORE_DIR` (`backend/.datasets` by default) and attached to the dashboard as `datasetSources`. Exports stream the original file, not the LLM-extracted preview. Each Excel worksheet becomes its own table. Deleting a document deletes its retained datasets.
+- **Generic MCP connectors** — `pipelineConfig.datasetSources` may include `{ kind: "mcp", url, tool, arguments, headers, rowsPath, pagination }` entries. The backend speaks JSON-RPC (Streamable HTTP, JSON or SSE replies), calls `initialize` + `tools/call`, and follows `cursor` or `offset` pagination. Outbound hosts must be listed in `MCP_ALLOWED_HOSTS`; link-local metadata endpoints are always blocked.
+- **Streaming staging** — `dataStaging.js` profiles the first `POWERBI_PROFILE_SAMPLE_ROWS` rows to infer names/types (tolerating ≤2% malformed cells per column), then streams every row through cleaning, typed coercion, and custom rules (`fillNulls`, `roundDecimals`, `filterRows`, `renameColumns`) into a UTF-8 CSV with back-pressure. Duplicate detection is bounded by `POWERBI_DEDUP_MAX_ROWS`; date ranges are tracked so `Dim_Calendar` covers the whole span (daily rows up to ~20 years).
+- **File-backed partitions** — Tables above `POWERBI_INLINE_ROW_LIMIT` rows are emitted as Power Query (`Csv.Document`) partitions reading from `DocDashData/<table>.csv` via the `DocDash_DataFolder` model parameter; smaller tables stay inline as `DATATABLE` literals so they open without configuration. The ZIP includes `Open-In-Power-BI.cmd`, which points the parameter at the extracted folder and opens the project.
+- **Bounded memory** — Large exports run as background jobs (`POWERBI_EXPORT_CONCURRENCY`), the archive is streamed to `POWERBI_EXPORT_DIR` and served with `Content-Length`, and artifacts expire after `POWERBI_EXPORT_TTL_MINUTES`. Staged CSVs are piped from disk into the ZIP, never buffered.
+
+Opening behaviour and limits:
+
+- Power BI Projects store model *definitions*; Power BI Desktop loads data on first open (one Refresh click, or automatically when prompted). Saving once with Ctrl+S produces a single `.pbix` with the data embedded. Producing a pre-loaded `.pbix` server-side requires the Power BI Desktop/Analysis Services engine on a Windows worker, which this Node backend does not bundle.
+- Excel workbooks are parsed in memory by `xlsx` (bounded by the 20 MB upload cap); CSV/NDJSON/MCP sources stream with constant memory.
+- The dashboard JSON body limit (2 MB) applies to request payloads only; dataset sizes are limited by disk and `POWERBI_MAX_ROWS_PER_TABLE` (0 = unlimited).
