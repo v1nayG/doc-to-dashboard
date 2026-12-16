@@ -352,7 +352,7 @@ export default function App() {
             DocDash
           </span>
           <span className="nav-crumb-sep">/</span>
-          <span className="nav-crumb-label nav-crumb-product">Dashboards</span>
+          <span className="nav-crumb-label nav-crumb-product">Studio</span>
           <span className="nav-crumb-sep">/</span>
           <span className="nav-crumb-label" title={dashboardData?.title || 'New analysis'}>
             {dashboardData
@@ -525,7 +525,7 @@ export default function App() {
           ) : !dashboardData ? (
             <div className="ws-page">
               <div className="ws-topline">
-                <span className="ws-mono">Dashboards<i>/</i>New analysis</span>
+                <span className="ws-mono">Studio<i>/</i>New analysis</span>
                 <span className="ws-status">
                   <span className="ws-status-dot" />
                   Engine ready · {history.length} saved

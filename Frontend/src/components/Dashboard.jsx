@@ -166,7 +166,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       <div className="dashboard-header">
         <div className="dashboard-title-area">
           <div className="dashboard-kicker">
-            <span className="studio-eyebrow-dot" /> Dashboards / Report
+            <span className="studio-eyebrow-dot" /> Studio / Dashboard
           </div>
           <div className="dashboard-metadata">
             {currentData.document_type && (

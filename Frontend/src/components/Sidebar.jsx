@@ -1,12 +1,23 @@
 import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, FileText, Plus, Search, Trash2, LayoutDashboard, Bot, Workflow } from 'lucide-react'
+import {
+  Clock, FileText, Plus, Search, Trash2, LayoutDashboard, Bot, Workflow,
+  Database, FileBarChart2, GitBranch, ListChecks, Plug, LifeBuoy, Mail
+} from 'lucide-react'
 
+// Product lineup from 3years-progress/UI-UX-DESIGN.md §2. Only Studio ships today.
 const PRODUCTS = [
-  { id: 'dashboards', label: 'Dashboards', icon: <LayoutDashboard size={15} strokeWidth={1.9} />, live: true },
-  { id: 'analyst', label: 'Data Analyst', icon: <Bot size={15} strokeWidth={1.9} />, live: false },
-  { id: 'powerbi', label: 'Power BI Automation', icon: <Workflow size={15} strokeWidth={1.9} />, live: false },
+  { id: 'studio', label: 'Studio', hint: 'Dashboards', icon: <LayoutDashboard size={15} strokeWidth={1.9} />, live: true },
+  { id: 'datahouse', label: 'Datahouse', hint: 'Datasets · versions · lineage', icon: <Database size={15} strokeWidth={1.9} /> },
+  { id: 'analyst', label: 'Analyst', hint: 'AI data analyst', icon: <Bot size={15} strokeWidth={1.9} /> },
+  { id: 'powerbi', label: 'Power BI', hint: 'Model · report · export', icon: <Workflow size={15} strokeWidth={1.9} /> },
+  { id: 'reports', label: 'Reports', hint: 'Docs · decks · PDFs', icon: <FileBarChart2 size={15} strokeWidth={1.9} /> },
+  { id: 'workflows', label: 'Workflows', hint: 'Schedules · monitors', icon: <GitBranch size={15} strokeWidth={1.9} /> },
+  { id: 'tasks', label: 'Tasks', hint: 'Task Center', icon: <ListChecks size={15} strokeWidth={1.9} /> },
+  { id: 'integrations', label: 'Integrations', hint: 'MCP · Email · WhatsApp · Connectors', icon: <Plug size={15} strokeWidth={1.9} /> },
 ]
+
+const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL || 'support@docdash.app'
 
 const getFileExt = (doc) => {
   if (doc?.fileType === 'multi' || doc?.dashboardData?.sourceFiles?.length > 1) return 'MULTI'
@@ -51,17 +62,21 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
     >
       {/* Product switcher */}
       <nav className="ws-products" aria-label="Products">
-        {PRODUCTS.map(({ id, label, icon, live }) => (
+        <span className="ws-mono ws-products-label">Products</span>
+        {PRODUCTS.map(({ id, label, hint, icon, live }) => (
           <button
             key={id}
             type="button"
             className={`ws-product${live ? ' active' : ''}`}
             disabled={!live}
             aria-current={live ? 'page' : undefined}
-            title={live ? label : `${label} — coming soon`}
+            title={live ? `${label} — ${hint}` : `${label} — ${hint} (coming soon)`}
           >
             {icon}
-            <span className="ws-product-label">{label}</span>
+            <span className="ws-product-text">
+              <span className="ws-product-label">{label}</span>
+              <span className="ws-product-hint">{hint}</span>
+            </span>
             {!live && <span className="ws-soon">Soon</span>}
           </button>
         ))}
@@ -235,6 +250,18 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
             })}
           </AnimatePresence>
         )}
+      </div>
+
+      {/* Help & contact */}
+      <div className="ws-sidebar-foot">
+        <a className="ws-foot-link" href={`mailto:${SUPPORT_EMAIL}`} title={SUPPORT_EMAIL}>
+          <Mail size={14} strokeWidth={1.9} />
+          <span>Contact us</span>
+        </a>
+        <a className="ws-foot-link" href="https://github.com/v1nayG/doc-to-dashboard" target="_blank" rel="noreferrer">
+          <LifeBuoy size={14} strokeWidth={1.9} />
+          <span>Help</span>
+        </a>
       </div>
     </motion.div>
   )

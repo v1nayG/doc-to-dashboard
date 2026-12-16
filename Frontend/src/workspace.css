@@ -926,9 +926,15 @@
 .ws-products {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0.6rem 0.6rem 0.5rem;
+  gap: 1px;
+  padding: 0.6rem 0.6rem 0.55rem;
   border-bottom: 1px solid var(--ws-line);
+}
+
+.ws-products-label {
+  padding: 0 0.45rem 0.4rem;
+  font-size: 0.58rem;
+  color: var(--ws-text-3);
 }
 
 .ws-product {
@@ -936,16 +942,39 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 6px 9px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
   color: var(--ws-text-2);
-  font: 500 0.8rem/1.2 var(--ws-body);
+  font: 500 0.79rem/1.2 var(--ws-body);
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+
+.ws-product > svg { flex-shrink: 0; }
+
+.ws-product-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ws-product-hint {
+  font-size: 0.64rem;
+  line-height: 1.2;
+  color: var(--ws-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-product.active .ws-product-hint { color: var(--ws-text-2); }
+
+.ws-product:disabled .ws-product-hint { display: none; }
 
 .ws-product:hover:not(:disabled) { background: var(--bg-hover); color: var(--ws-text); }
 
@@ -984,6 +1013,33 @@
 }
 
 .app .nav-crumb-product { color: var(--ws-text); }
+
+.ws-sidebar-foot {
+  display: flex;
+  gap: 4px;
+  padding: 0.55rem 0.6rem;
+  border-top: 1px solid var(--ws-line);
+  flex-shrink: 0;
+}
+
+.ws-foot-link {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: var(--ws-text-2);
+  font: 500 0.74rem/1 var(--ws-body);
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ws-foot-link:hover {
+  background: var(--bg-hover);
+  color: var(--ws-text);
+}
 
 /* ─── Chat ──────────────────────────────────────────────────────────── */
 .app .document-chat {
