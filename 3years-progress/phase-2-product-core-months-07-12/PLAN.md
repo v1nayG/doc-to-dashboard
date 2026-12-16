@@ -286,6 +286,44 @@ Milestone: 2.B–2.C. Dependencies: E2.1.
 
 ---
 
+### E2.11 — Document understanding: classifier, structure recovery, domain templates (L)
+
+Implements Stages 1, 2b, 3, 6 (Instant planner), 8 of
+[DOCUMENT-PROCESSING-PIPELINE.md](../DOCUMENT-PROCESSING-PIPELINE.md) so
+PDFs, DOCX, PPTX, and scanned documents stop being "flattened text sent to
+an LLM".
+
+Tasks
+- [ ] Stage 1 classifier: deterministic probes (text layer, table density,
+      sheet/page counts) + cached `fast`-model fallback → `DocumentKind`,
+      domain, language.
+- [ ] Stage 2b extractors: pdfjs positioned text → blocks; DOCX OOXML
+      tables; PPTX slides with table/chart parts → tables.
+- [ ] Stage 3 structure recovery: positional table reconstruction (column
+      boundaries, multi-page continuation, totals-row detection, units/
+      currency), key-value extraction, sectioning with locators; bounded AI
+      column-role labelling (never values).
+- [ ] Domain templates: bank statement, invoice set, payslip, P&L/balance
+      sheet, sales report, HR roster — expected tables, roles, KPIs, visuals.
+- [ ] Stage 4 cleaning as recorded DSL steps (locale numbers, parentheses
+      negatives, currency split, date format inference, totals sidecar).
+- [ ] Stage 6 deterministic Instant planner (scoring rules + templates) and
+      "document dashboard" fallback for narrative files; Stage 8 grounded
+      narrative via `VerifySubgraph`.
+- [ ] Golden corpus v1 (≥ 100 documents; cell-F1, KPI exactness, plan
+      coverage) in nightly CI; confidence report in the UI.
+- [ ] ADR-0040: OCR/table provider interface (Tesseract vs. Textract vs.
+      Azure Document Intelligence) with cost/accuracy spike results.
+
+Acceptance: on the golden corpus, table cell-F1 ≥ 0.9 for text-layer PDFs,
+KPI exactness 100 % for tabular documents (values come from DuckDB), zero
+ungrounded narrative numbers; `chunkMerger` no longer merges tabular content.
+Milestone: 2.A (classifier, extractors) / 2.B (structure recovery, templates,
+planner) / 2.C (corpus gates, ADR). Dependencies: Phase 1 E1.5, E1.6; E2.1,
+E2.4, E2.7.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -331,6 +369,7 @@ multi-table auto-joins, memory, connectors, desktop.
 | E2.8 Sharing & collaboration v1 | pending | |
 | E2.9 Templates/samples/onboarding | pending | |
 | E2.10 Performance engineering | pending | |
+| E2.11 Document understanding pipeline | pending | |
 
 ## Handoff to Phase 3
 

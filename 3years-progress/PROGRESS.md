@@ -44,6 +44,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E2.8 | Sharing and collaboration v1 | M | pending | |
 | E2.9 | Templates, samples, onboarding v1 | S | pending | |
 | E2.10 | Performance engineering | M | pending | |
+| E2.11 | Document understanding pipeline (classifier, structure recovery, templates) | L | pending | |
 | E3.1 | Document generation engine | XL | pending | |
 | E3.2 | Report composition | L | pending | |
 | E3.3 | Python sandbox | XL | pending | |
@@ -133,3 +134,4 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | 0037 | API gateway tier (AWS HTTP API vs. ALB-only vs. Kong/Envoy) | 4 | proposed |
 | 0038 | Encryption architecture: KMS CMK layout, envelope encryption, classification | 1 | proposed |
 | 0039 | BYOK / per-org keys and crypto-shredding; Nitro Enclaves evaluation | 6 | proposed |
+| 0040 | OCR/table extraction provider (Tesseract vs. Textract vs. Azure Document Intelligence) | 2 | proposed |

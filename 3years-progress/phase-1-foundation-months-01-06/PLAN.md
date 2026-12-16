@@ -229,6 +229,10 @@ Dependencies: E1.3, E1.4.
 
 ### E1.6 — Re-point existing dashboard generation to Datahouse (complexity M)
 
+Implements Stages 0, 2a, 4, 5, 7 (datasets only) and the legacy adapter of
+[DOCUMENT-PROCESSING-PIPELINE.md](../DOCUMENT-PROCESSING-PIPELINE.md);
+non-tabular documents keep the current text path until Phase 2.
+
 Tasks
 - [ ] For tabular uploads, `aiService.extractDashboardData` receives the
       **profile + sample rows + schema**, not the raw text dump, and the

@@ -140,9 +140,14 @@ Dependencies: E4.1, E4.6 (metrics).
       usage log.
 
 **MCP client + connectors**
-- [ ] Generalize the Power BI branch `mcpSource` into `ConnectorService`:
-      MCP client (stdio for desktop later, HTTP for cloud) with the SSRF
-      guard; credential vault (KMS) per connector; capability discovery.
+- [ ] Generalize the Power BI branch `datasets/mcpSource.js` (already a
+      working MCP client: JSON-RPC `2025-06-18`, `tools/list`/`tools/call`,
+      SSE result parsing, `MCP_ALLOWED_HOSTS` allowlist, private-range
+      checks, redirect refusal, paged tabular extraction) into
+      `ConnectorService`: MCP client (stdio for desktop later, HTTP for
+      cloud) with the shared SSRF guard (adds DNS pinning); credential vault
+      (KMS) per connector; capability discovery; records enter the document
+      pipeline at Stage 0 as a connector source.
 - [ ] Native connectors where MCP is immature: PostgreSQL, MySQL, BigQuery,
       Snowflake (read-only, query push-down to extract → Parquet), Google
       Sheets (OAuth), S3/SharePoint/OneDrive files.

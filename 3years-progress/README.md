@@ -31,6 +31,7 @@ Cross-phase specifications (read alongside the phase plans):
 | [ANALYST-FEATURE-PARITY.md](./ANALYST-FEATURE-PARITY.md) | Julius-class AI Data Analyst feature matrix mapped to epics |
 | [UI-UX-DESIGN.md](./UI-UX-DESIGN.md) | Information architecture, app shell, design system, wireframes for Home, Datahouse, Studio, Analyst, Power BI, Reports, Task Center, Integrations, Settings; channel UX; responsive/desktop; a11y gates |
 | [DATA-PROTECTION-ENCRYPTION.md](./DATA-PROTECTION-ENCRYPTION.md) | Data classification, encryption in transit/at rest/in use, envelope encryption for secrets, key management (KMS, rotation, separation of duties), desktop encryption, retention/deletion/crypto-shredding, per-org keys and BYOK, verification and compliance mapping |
+| [DOCUMENT-PROCESSING-PIPELINE.md](./DOCUMENT-PROCESSING-PIPELINE.md) | How user documents become DocDash dashboards: current AI-only flow and its problems, the 10-stage target pipeline (intake, classify, extract by kind, structure recovery, Datahouse normalization, profiling, deterministic + AI planning, deterministic computation, grounded narrative, validation), batch behaviour, quality gates, golden corpus, relationship to the Power BI pipeline and the MCP client lineage |
 
 ---
 
