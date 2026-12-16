@@ -2775,8 +2775,11 @@ textarea.input-field { resize: vertical; min-height: 80px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-/* ─── Logo Adaptation in Light Theme ─────────────────────────────────── */
-[data-theme='light'] img[src="/logo.png"] {
-  filter: invert(1);
-  mix-blend-mode: multiply;
+/* ─── Brand mark (monochrome, inverts with theme) ────────────────────── */
+.brand-mark {
+  --brand-ink: var(--bg-base);
+  color: var(--text-primary);
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
 }

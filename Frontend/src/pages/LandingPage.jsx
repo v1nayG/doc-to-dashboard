@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Monitor, Palette, Zap, Cpu, ScanText, Files, History, BarChart3, Brain, FileText, LayoutDashboard } from 'lucide-react';
 import '../landing.css';
 import '../xero.css';
+import BrandMark from '../components/BrandMark';
 
 const DESCRIPTION_CARDS = [
   {
@@ -136,7 +137,7 @@ export default function LandingPage({ onGetStarted }) {
       <div className="xero-hero-wrapper">
         <nav className="xero-nav">
           <span className="nav-logo">
-            <img src="/logo.png" alt="DocDash" style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'cover', verticalAlign: 'middle' }} />
+            <BrandMark size={22} />
             DocDash
           </span>
           <button className={`menu-toggle ${menuOpen ? 'active' : ''}`} onClick={toggleMenu}>
@@ -425,7 +426,7 @@ export default function LandingPage({ onGetStarted }) {
           {/* Brand col */}
           <div className="footer-brand-col">
             <div className="landing-nav-logo" style={{ marginBottom: '0.75rem' }}>
-              <img src="/logo.png" alt="DocDash Logo" style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover' }} />
+              <BrandMark size={32} title="DocDash Logo" />
               <span className="landing-brand">DocDash</span>
             </div>
             <p className="footer-tagline">

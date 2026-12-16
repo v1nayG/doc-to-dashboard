@@ -1,8 +1,7 @@
 import { useState, useEffect, useContext, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  User, LogOut, ChevronDown, Sun, Moon, ArrowUpRight,
-  BarChart2, FileText, MessageSquareQuote, PanelLeft, Table2, TrendingUp
+  User, LogOut, ChevronDown, Sun, Moon, ArrowUpRight, PanelLeft
 } from 'lucide-react'
 import axios from 'axios'
 import UploadZone from './components/UploadZone'
@@ -11,11 +10,13 @@ import DocumentChat from './components/DocumentChat'
 import { ThinkingOrb } from 'thinking-orbs'
 import Loader, { AuthBootLoader, DashboardSkeleton, TopProgressBar } from './components/Loader'
 import Sidebar from './components/Sidebar'
+import BrandMark from './components/BrandMark'
 import AuthPage from './pages/AuthPage'
 import LandingPage from './pages/LandingPage'
 import UserProfile from './pages/UserProfile'
 import AuthContext from './context/AuthContext'
 import './index.css'
+import './workspace.css'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -347,9 +348,11 @@ export default function App() {
             style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', userSelect: 'none', flexShrink: 0 }}
             title="Go to Home"
           >
-            <img src="/logo.png" alt="DocDash" style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }} />
+            <BrandMark size={22} />
             DocDash
           </span>
+          <span className="nav-crumb-sep">/</span>
+          <span className="nav-crumb-label nav-crumb-product">Dashboards</span>
           <span className="nav-crumb-sep">/</span>
           <span className="nav-crumb-label" title={dashboardData?.title || 'New analysis'}>
             {dashboardData
@@ -520,21 +523,21 @@ export default function App() {
           {isLoading && loadingMode === 'history' ? (
             <DashboardSkeleton />
           ) : !dashboardData ? (
-            <div className="studio-shell">
-              <div className="studio-header">
-                <div>
-                  <div className="studio-eyebrow">Workspace · New Analysis</div>
-                  <h1 className="studio-title">Create a dashboard</h1>
-                  <p className="studio-sub">
-                    Upload reports, spreadsheets, or structured data to generate KPIs, switchable charts, tables, and cited answers.
-                  </p>
-                </div>
-                <div className="studio-header-meta">
-                  <span className="studio-meta-pill">
-                    <FileText size={13} />
-                    {history.length} saved {history.length === 1 ? 'dashboard' : 'dashboards'}
-                  </span>
-                </div>
+            <div className="ws-page">
+              <div className="ws-topline">
+                <span className="ws-mono">Dashboards<i>/</i>New analysis</span>
+                <span className="ws-status">
+                  <span className="ws-status-dot" />
+                  Engine ready · {history.length} saved
+                </span>
+              </div>
+
+              <div className="ws-hero">
+                <h1 className="ws-h1">Drop a document.<br /><em>Get a dashboard.</em></h1>
+                <p className="ws-lede">
+                  Reports, spreadsheets, slides or scans. DocDash reads them and builds the metrics,
+                  charts and tables, then lets you ask questions about what it found.
+                </p>
               </div>
 
               {error && (
@@ -547,79 +550,77 @@ export default function App() {
                 </div>
               )}
 
-              <div className="studio-grid">
+              <div className="ws-bento">
                 <UploadZone onUpload={handleUpload} isLoading={isLoading} />
 
-                <div className="studio-rail">
+                <aside className="ws-rail">
+                  <div className="ws-tile ws-stats">
+                    <div className="ws-stat">
+                      <span className="ws-stat-n">11</span>
+                      <span className="ws-mono">Formats</span>
+                    </div>
+                    <div className="ws-stat">
+                      <span className="ws-stat-n">5</span>
+                      <span className="ws-mono">Per batch</span>
+                    </div>
+                    <div className="ws-stat">
+                      <span className="ws-stat-n">20<small>MB</small></span>
+                      <span className="ws-mono">Per file</span>
+                    </div>
+                  </div>
+
                   {history.length > 0 && (
-                    <div className="studio-card">
-                      <div className="studio-card-head">
-                        <span className="studio-card-title">Recent dashboards</span>
-                        <span className="studio-card-count">
-                          {Math.min(3, history.length)} of {history.length}
-                        </span>
+                    <div className="ws-tile">
+                      <div className="ws-tile-head">
+                        <span className="ws-mono">Recent</span>
+                        <span className="ws-mono ws-dim">{Math.min(3, history.length)} of {history.length}</span>
                       </div>
-                      <div className="recent-doc-list">
+                      <div className="ws-recent-list">
                         {history.slice(0, 3).map((doc, idx) => (
                           <button
                             key={doc._id || idx}
                             type="button"
-                            className="recent-doc-row"
+                            className="ws-recent-row"
                             onClick={() => handleSelectHistory(doc)}
                           >
-                            <span className="history-ext-badge" style={{ marginTop: 0 }}>
+                            <span className="ws-recent-ext">
                               {(doc.fileName?.split('.').pop() || 'DOC').toUpperCase()}
                             </span>
-                            <div className="recent-doc-info">
-                              <div className="recent-doc-name">
-                                {doc.dashboardData?.title || doc.fileName}
-                              </div>
-                              <div className="recent-doc-sub">
-                                <span>{doc.fileName}</span>
-                                {doc.dashboardData?.document_type && (
-                                  <>
-                                    <span>·</span>
-                                    <span>{doc.dashboardData.document_type}</span>
-                                  </>
-                                )}
+                            <div className="ws-recent-info">
+                              <div className="ws-recent-name">{doc.dashboardData?.title || doc.fileName}</div>
+                              <div className="ws-recent-sub">
+                                {doc.fileName}
+                                {doc.dashboardData?.document_type ? ` · ${doc.dashboardData.document_type}` : ''}
                               </div>
                             </div>
-                            <ArrowUpRight size={15} className="recent-doc-arrow" />
+                            <ArrowUpRight size={15} className="ws-recent-arrow" />
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  <div className="studio-card">
-                    <div className="studio-card-head">
-                      <span className="studio-card-title">Output modules</span>
-                      <span className="studio-card-count">Auto-built</span>
+                  <div className="ws-tile">
+                    <div className="ws-tile-head">
+                      <span className="ws-mono">Pipeline</span>
+                      <span className="ws-mono ws-dim">3 steps</span>
                     </div>
-                    <div className="blueprint-grid">
-                      <div className="blueprint-item">
-                        <TrendingUp size={15} className="blueprint-icon" />
-                        <div className="blueprint-title">Key Metrics</div>
-                        <div className="blueprint-desc">Extracted headline KPIs with trend direction.</div>
-                      </div>
-                      <div className="blueprint-item">
-                        <BarChart2 size={15} className="blueprint-icon" />
-                        <div className="blueprint-title">Charts & Switcher</div>
-                        <div className="blueprint-desc">Bar, line, area, and pie views from data.</div>
-                      </div>
-                      <div className="blueprint-item">
-                        <Table2 size={15} className="blueprint-icon" />
-                        <div className="blueprint-title">Structured Tables</div>
-                        <div className="blueprint-desc">Editable tables ready for CSV, JSON & PDF.</div>
-                      </div>
-                      <div className="blueprint-item">
-                        <MessageSquareQuote size={15} className="blueprint-icon" />
-                        <div className="blueprint-title">Document Chat</div>
-                        <div className="blueprint-desc">Cited Q&A and comparisons across files.</div>
-                      </div>
-                    </div>
+                    <ol className="ws-steps">
+                      <li>
+                        <span className="ws-step-n">01</span>
+                        <div><strong>Ingest</strong><p>Upload one file or combine up to five into a single view.</p></div>
+                      </li>
+                      <li>
+                        <span className="ws-step-n">02</span>
+                        <div><strong>Analyze</strong><p>Metrics, charts and tables are extracted and laid out for you.</p></div>
+                      </li>
+                      <li>
+                        <span className="ws-step-n">03</span>
+                        <div><strong>Ask</strong><p>Chat with your documents and get answers with citations.</p></div>
+                      </li>
+                    </ol>
                   </div>
-                </div>
+                </aside>
               </div>
             </div>
           ) : (

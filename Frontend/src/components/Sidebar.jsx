@@ -1,6 +1,12 @@
 import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, FileText, Plus, Search, Trash2 } from 'lucide-react'
+import { Clock, FileText, Plus, Search, Trash2, LayoutDashboard, Bot, Workflow } from 'lucide-react'
+
+const PRODUCTS = [
+  { id: 'dashboards', label: 'Dashboards', icon: <LayoutDashboard size={15} strokeWidth={1.9} />, live: true },
+  { id: 'analyst', label: 'Data Analyst', icon: <Bot size={15} strokeWidth={1.9} />, live: false },
+  { id: 'powerbi', label: 'Power BI Automation', icon: <Workflow size={15} strokeWidth={1.9} />, live: false },
+]
 
 const getFileExt = (doc) => {
   if (doc?.fileType === 'multi' || doc?.dashboardData?.sourceFiles?.length > 1) return 'MULTI'
@@ -43,6 +49,24 @@ export default function Sidebar({ history, activeId, onSelect, onDelete, onNew }
       transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
       style={{ whiteSpace: 'nowrap', overflow: 'hidden' }}
     >
+      {/* Product switcher */}
+      <nav className="ws-products" aria-label="Products">
+        {PRODUCTS.map(({ id, label, icon, live }) => (
+          <button
+            key={id}
+            type="button"
+            className={`ws-product${live ? ' active' : ''}`}
+            disabled={!live}
+            aria-current={live ? 'page' : undefined}
+            title={live ? label : `${label} — coming soon`}
+          >
+            {icon}
+            <span className="ws-product-label">{label}</span>
+            {!live && <span className="ws-soon">Soon</span>}
+          </button>
+        ))}
+      </nav>
+
       {/* Header */}
       <div className="sidebar-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

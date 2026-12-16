@@ -1,12 +1,12 @@
 export const PALETTE = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#06b6d4',
-  '#ef4444',
-  '#8b5cf6',
-  '#14b8a6',
-  '#f97316',
+  '#4d9fff',
+  '#2fbf8f',
+  '#ffb14d',
+  '#ff6f8e',
+  '#4dd4ff',
+  '#a3b1c6',
+  '#c8e04a',
+  '#e08a4d',
 ]
 
 export const toNumeric = (val) => {

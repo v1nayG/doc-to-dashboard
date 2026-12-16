@@ -241,10 +241,11 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
           {onSwitchToDashboard && (
             <button type="button" className="btn btn-ghost chat-back-btn" onClick={onSwitchToDashboard}>
               <ArrowLeft size={14} />
-              Switch to Dashboard
+              Dashboard
             </button>
           )}
           <div className="chat-active-doc-bar" aria-label="Active dashboard document">
+            <span className="ws-mono chat-kicker">Chat<i>/</i></span>
             <FileText size={13} />
             <strong className="chat-active-doc-name" id="document-chat-title">{documentTitle}</strong>
             {documentFileName && documentFileName !== documentTitle && (
@@ -274,7 +275,7 @@ export default function DocumentChat({ documents = [], activeDocumentId, activeD
           <button type="button" className={`btn btn-ghost${panel === 'insights' ? ' active' : ''}`} onClick={() => openPanel('insights')}><Sparkles size={14} /> Insights</button>
           <button type="button" className={`btn btn-ghost${panel === 'search' ? ' active' : ''}`} onClick={() => openPanel('search')}><Search size={14} /> Search all files</button>
         </div>
-        <span className="chat-subtitle">Cited Q&amp;A &amp; chart generation</span>
+        <span className="chat-subtitle ws-mono">Cited answers · computed metrics · charts</span>
       </div>
 
       {panel && (

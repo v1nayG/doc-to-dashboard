@@ -46,7 +46,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: isLight ? '#f8fafc' : '#09090b',
+        bgcolor: isLight ? '#f5f3f6' : '#0a0a0f',
         style: { fontFamily: 'inherit', padding: '16px' }
       })
 
@@ -71,7 +71,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       const isLight = document.documentElement.getAttribute('data-theme') === 'light'
       const dataUrl = await domtoimage.toPng(dashboardElement, {
         scale: 2,
-        bgcolor: isLight ? '#f8fafc' : '#09090b',
+        bgcolor: isLight ? '#f5f3f6' : '#0a0a0f',
         style: { fontFamily: 'inherit', padding: '16px' }
       })
 
@@ -149,6 +149,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
 
   return (
     <motion.div
+      className="dashboard-page"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
@@ -164,12 +165,15 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
       {/* Header */}
       <div className="dashboard-header">
         <div className="dashboard-title-area">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+          <div className="dashboard-kicker">
+            <span className="studio-eyebrow-dot" /> Dashboards / Report
+          </div>
+          <div className="dashboard-metadata">
             {currentData.document_type && (
               <div className="doc-badge">{currentData.document_type}</div>
             )}
-            <span className="studio-meta-pill" style={{ padding: '3px 10px', fontSize: '0.68rem' }}>
-              {kpis.length} KPIs · {charts.length} Charts · {tables.length} Tables
+            <span className="studio-meta-pill">
+              {kpis.length} KPIs · {charts.length} {charts.length === 1 ? 'chart' : 'charts'} · {tables.length} {tables.length === 1 ? 'table' : 'tables'}
             </span>
             {currentData.isEdited && (
               <div className="edited-badge" title="Manually edited for accuracy">
@@ -203,6 +207,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
             <button 
               className="btn btn-primary" 
               onClick={() => setExportMenuOpen(!exportMenuOpen)}
+              aria-expanded={exportMenuOpen}
               disabled={exporting}
             >
               {exporting ? <ThinkingOrb state="shaping" size={20} theme="auto" aria-label="Exporting dashboard" /> : <Download size={15} strokeWidth={2} />}
@@ -264,8 +269,11 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
           >
-            <div className="summary-eyebrow">Executive Summary</div>
-            <p className="summary-text">{currentData.summary}</p>
+            <div className="summary-eyebrow">OVERVIEW <span>00</span></div>
+            <div>
+              <h3 className="summary-title">Summary</h3>
+              <p className="summary-text">{currentData.summary}</p>
+            </div>
           </motion.div>
         )}
 
@@ -273,8 +281,8 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
         {kpis.length > 0 && (
           <>
             <div className="section-header-row">
-              <div className="section-label">Key Metrics</div>
-              <span className="section-count-pill">{kpis.length}</span>
+              <div><div className="section-overline">01 — Metrics</div><div className="section-label">Key metrics</div></div>
+              <span className="section-count-pill">{kpis.length} {kpis.length === 1 ? 'metric' : 'metrics'}</span>
             </div>
             <div className="kpi-grid">
               {kpis.map((kpi, i) => (
@@ -300,14 +308,14 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
           return (
             <>
               <div className="section-header-row">
-                <div className="section-label">Visualizations</div>
-                <span className="section-count-pill">{charts.length}</span>
+                <div><div className="section-overline">02 — Charts</div><div className="section-label">Visualizations</div></div>
+                <span className="section-count-pill">{charts.length} {charts.length === 1 ? 'chart' : 'charts'}</span>
               </div>
 
               <div className="pbi-visuals-pane" role="region" aria-label="Visualizations selector">
                 <div className="pbi-visuals-bar-head">
                   <div className="pbi-visuals-target">
-                    <span className="pbi-visuals-eyebrow">Visualizations</span>
+                    <span className="pbi-visuals-eyebrow">Change chart type</span>
                     <span className="pbi-visuals-selected-name">
                       {applyToAll
                         ? `All ${charts.length} charts`
@@ -337,6 +345,7 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
                         className={`pbi-viz-btn${isActive ? ' active' : ''}`}
                         onClick={() => handleSelectVisual(v.id)}
                         aria-label={v.name}
+                        aria-pressed={isActive}
                         data-tooltip={v.name}
                       >
                         <VIcon size={18} />
@@ -369,8 +378,8 @@ export default function Dashboard({ data, onReset, onUpdateDocument, onSwitchToC
         {tables.length > 0 && (
           <div className="tables-section">
             <div className="section-header-row">
-              <div className="section-label">Data Tables</div>
-              <span className="section-count-pill">{tables.length}</span>
+              <div><div className="section-overline">03 — Tables</div><div className="section-label">Data tables</div></div>
+              <span className="section-count-pill">{tables.length} {tables.length === 1 ? 'table' : 'tables'}</span>
             </div>
             {tables.map((table, ti) => (
               <div key={ti} className="table-wrapper">
