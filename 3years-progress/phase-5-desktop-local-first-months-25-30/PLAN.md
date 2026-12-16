@@ -219,6 +219,28 @@ Milestone: 5.B. Dependencies: Phase 2 E2.1, Phase 4 E4.9.
 
 ---
 
+### E5.10 — Desktop data protection (M)
+
+Per [DATA-PROTECTION-ENCRYPTION.md](../DATA-PROTECTION-ENCRYPTION.md) §3.3, §5.
+
+Tasks
+- [ ] SQLCipher for the local SQLite metadata DB (key in Windows Credential
+      Manager via DPAPI); cloud tokens/API keys in Credential Manager; no
+      plaintext secrets on disk (test).
+- [ ] Optional project encryption: Parquet/artifacts encrypted with
+      AES-256-GCM under a project key (Argon2id-derived passphrase or
+      Credential Manager); transparent decrypt for DuckDB via temp views with
+      wipe-on-close; clear performance trade-off messaging.
+- [ ] Sealed project upload: client-side encryption before cloud transfer
+      (E5.5); cloud shows sealed state and disables plaintext-requiring
+      features.
+- [ ] Updater: signed manifests + package signatures + certificate pinning;
+      secure delete of temp files; crash reports scrubbed of data.
+
+Milestone: 5.B–5.C. Dependencies: E5.2, E5.5.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -264,6 +286,7 @@ server/client (Phase 6), orgs/RBAC/SSO, billing.
 | E5.7 Desktop MCP client/local connectors | pending | |
 | E5.8 Multi-region readiness | pending | |
 | E5.9 Embedded analytics SDK v0 | pending | |
+| E5.10 Desktop data protection | pending | |
 
 ## Handoff to Phase 6
 

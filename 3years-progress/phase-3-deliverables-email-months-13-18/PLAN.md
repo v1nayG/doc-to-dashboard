@@ -282,6 +282,29 @@ Milestone: 3.C. Dependencies: E3.6.
 
 ---
 
+### E3.12 — Key management, credential vault, rotation (M)
+
+Per [DATA-PROTECTION-ENCRYPTION.md](../DATA-PROTECTION-ENCRYPTION.md) §3.2, §5.
+
+Tasks
+- [ ] Credential vault on top of `CryptoService`: per-record DEKs for
+      connector credentials, Gmail/Graph mailbox tokens, SMTP creds, webhook
+      secrets; blind indexes (HMAC) where lookup is needed; decrypt only in
+      the owning worker; access audited.
+- [ ] Rotation automation: CMK annual rotation + DEK re-wrap job in the
+      `maintenance` queue; multi-key decrypt window; API key/webhook secret
+      rotation UI; emergency rotation runbook (≤ 4 h) rehearsed once.
+- [ ] Sandbox data handling: presigned inputs ≤ 15 min, encrypted scratch,
+      wipe-on-exit verified; no secrets in sandbox env (test).
+- [ ] Backup encryption drill: restore Atlas + S3 into an isolated account
+      and verify decrypt path; document RPO/RTO with encryption in the loop.
+- [ ] Security headers/CSP audit for web and artifact-serving paths; signed
+      artifact URLs via `signing` CMK.
+
+Milestone: 3.B–3.C. Dependencies: Phase 1 E1.15, E3.5, E3.7.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -329,6 +352,7 @@ auto-joins, memory, workflows, desktop, orgs/RBAC/billing.
 | E3.9 Flags, canary, previews | pending | |
 | E3.10 Data quality expectations | pending | |
 | E3.11 Realtime service split | pending | |
+| E3.12 Key management, vault, rotation | pending | |
 
 ## Handoff to Phase 4
 

@@ -30,6 +30,7 @@ Cross-phase specifications (read alongside the phase plans):
 | [AI-PLATFORM-LANGGRAPH.md](./AI-PLATFORM-LANGGRAPH.md) | The shared LangGraph + LangChain platform: graph catalogue (Analyst, IntentRouter, DashboardPlanner, ReportComposer, CleaningAdvisor, ConnectorMapper, MonitorExplainer, Verify/Clarify subgraphs), model adapter, tool registry, memory, guardrails, evals, scaling |
 | [ANALYST-FEATURE-PARITY.md](./ANALYST-FEATURE-PARITY.md) | Julius-class AI Data Analyst feature matrix mapped to epics |
 | [UI-UX-DESIGN.md](./UI-UX-DESIGN.md) | Information architecture, app shell, design system, wireframes for Home, Datahouse, Studio, Analyst, Power BI, Reports, Task Center, Integrations, Settings; channel UX; responsive/desktop; a11y gates |
+| [DATA-PROTECTION-ENCRYPTION.md](./DATA-PROTECTION-ENCRYPTION.md) | Data classification, encryption in transit/at rest/in use, envelope encryption for secrets, key management (KMS, rotation, separation of duties), desktop encryption, retention/deletion/crypto-shredding, per-org keys and BYOK, verification and compliance mapping |
 
 ---
 

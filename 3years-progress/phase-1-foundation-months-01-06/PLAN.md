@@ -426,6 +426,39 @@ Milestone: 1.B–1.C. Dependencies: E1.3, E1.5.
 
 ---
 
+### E1.15 — Encryption and data-protection baseline (M)
+
+Per [DATA-PROTECTION-ENCRYPTION.md](../DATA-PROTECTION-ENCRYPTION.md) §2–3, §7.
+
+Tasks
+- [ ] TLS enforced on every datastore connection (Atlas, Redis in-transit +
+      AUTH, Qdrant, S3 TLS-only bucket policy); boot-time assertion fails on
+      non-TLS URLs; no `rejectUnauthorized: false` (lint rule).
+- [ ] S3 default SSE-KMS with purpose-specific CMKs, bucket keys, deny
+      unencrypted PUT; Atlas Encryption at Rest with AWS KMS; Redis at-rest;
+      KMS-encrypted log groups; CloudTrail + alerts on anomalous KMS use.
+- [ ] `CryptoService` (AES-256-GCM envelope encryption, KMS-wrapped DEKs,
+      versioned ciphertext) and `Encrypted*` Mongoose/zod types; migrate all
+      C4 fields (OAuth refresh/access tokens, provider secrets) to it;
+      argon2id for passwords; API keys hashed (SHA-256, prefix lookup, show
+      once).
+- [ ] Data-classification tags (`dataClass: C1–C4`) on every schema field
+      group; pino redaction paths derived from tags; nightly log scanner for
+      secrets/PII patterns.
+- [ ] Secrets only via AWS Secrets Manager → task env; repo/image/task-def
+      secret scan in CI (gitleaks + Trivy).
+- [ ] Deletion cascade verification: post-delete scan proves no residual
+      objects/vectors/cache keys; recorded in audit.
+- [ ] Terraform policy tests (OPA/Conftest) + AWS Config rules for
+      encryption-at-rest and TLS-only; results in CI.
+
+Acceptance: schema lint rejects un-encrypted C4 fields; SSL Labs A+ on all
+hosts; Config rules compliant on staging; secret scans clean.
+Milestone: 1.A (TLS, S3/Atlas KMS, Secrets Manager) / 1.B (CryptoService,
+classification, deletion verification). Dependencies: E1.2, E1.3, E1.10.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -491,6 +524,7 @@ implementation (decided in E1.7, built in E2.3).
 | E1.12 Realtime events/notifications v0 | pending | |
 | E1.13 AI platform groundwork | pending | |
 | E1.14 Ingestion breadth and safety | pending | |
+| E1.15 Encryption & data-protection baseline | pending | |
 
 ## Handoff to Phase 2
 

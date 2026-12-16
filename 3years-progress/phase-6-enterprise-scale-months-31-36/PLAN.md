@@ -251,6 +251,33 @@ Milestone: 6.C. Dependencies: Phase 5 E5.9, E6.3.
 
 ---
 
+### E6.12 — Per-org keys, BYOK, crypto-shredding, compliance evidence (L)
+
+Per [DATA-PROTECTION-ENCRYPTION.md](../DATA-PROTECTION-ENCRYPTION.md) §3.3, §6–7.
+
+Tasks
+- [ ] Per-org CMKs for enterprise plans: S3 prefix encryption, field-level
+      DEK wrapping, and database-level keys where supported; IAM key policies
+      scoped to the org's workloads; migration tool re-encrypts existing data.
+- [ ] BYOK: customer KMS key via cross-account grant or AWS KMS External Key
+      Store; health checks; revocation behaviour (reads/writes fail closed,
+      alerts, documented recovery); admin UI.
+- [ ] Crypto-shredding on org deletion: object deletion → scheduled key
+      deletion window → verification drill (backup restore proves
+      unreadability).
+- [ ] Encrypted DSAR exports; vector payload field-level encryption by org
+      policy; regional CMKs for the EU stack (E6.8).
+- [ ] Nitro Enclaves evaluation ADR (key unwrap / regulated sandbox); decide
+      build or defer with evidence.
+- [ ] Compliance mapping and evidence automation: controls → SOC 2 CC6.x,
+      ISO 27001 A.8/A.10, GDPR Art. 32; DPA/security whitepaper describing
+      encryption honestly (what is and is not protected).
+
+Milestone: 6.A (per-org CMKs) / 6.B (BYOK, shredding) / 6.C (evidence,
+whitepaper). Dependencies: E6.1, E6.2, Phase 3 E3.12.
+
+---
+
 ## Milestones
 
 | Increment | Months | Demo |
@@ -294,6 +321,7 @@ E6.7 parallel
 | E6.9 AI governance | pending | |
 | E6.10 FinOps | pending | |
 | E6.11 White-label, custom domains, embeds GA | pending | |
+| E6.12 Per-org keys, BYOK, crypto-shredding, compliance | pending | |
 
 ## End-of-roadmap state
 

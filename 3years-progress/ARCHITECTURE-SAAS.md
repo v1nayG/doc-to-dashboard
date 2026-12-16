@@ -228,7 +228,7 @@ CMKs for enterprise (Phase 6).
 |------|----------|
 | Identity | JWT access (15 min) + rotating refresh tokens (httpOnly cookie for web), OAuth PKCE, MFA (P6), SSO/SCIM (P6), API keys with scopes (P4) |
 | AuthZ | Centralized policy evaluation; resource permissions; tenant scoping in repositories; MCP scopes |
-| Data | KMS encryption, TLS everywhere, field-level encryption for connector credentials and mailbox tokens, presigned URL TTL ≤ 15 min |
+| Data | KMS encryption at rest (S3 SSE-KMS, Atlas KMS, Redis, RDS, logs, backups), TLS 1.2+ everywhere incl. internal stores, envelope encryption (AES-256-GCM, KMS-wrapped DEKs) for connector credentials/mailbox tokens/secrets, argon2id passwords, hashed API keys, presigned URL TTL ≤ 15 min, per-org CMKs + BYOK + crypto-shredding for enterprise (P6) — full spec in [DATA-PROTECTION-ENCRYPTION.md](./DATA-PROTECTION-ENCRYPTION.md) |
 | Input | zod validation, file magic-byte sniffing, antivirus scan (ClamAV in ingest worker, P3), size/plan limits, CSV formula-injection neutralization on export |
 | Outbound | SSRF guard (DNS pinning, private-range deny, redirect re-validation, allowlists), egress NAT with static IPs |
 | Code execution | Network-less sandboxes, read-only root, cgroup limits, seccomp, per-run scratch, no secrets, output size caps |

@@ -33,6 +33,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E1.12 | Realtime events and notifications v0 | M | pending | |
 | E1.13 | AI platform groundwork | M | pending | |
 | E1.14 | Ingestion breadth and safety | M | pending | |
+| E1.15 | Encryption and data-protection baseline | M | pending | |
 | E2.1 | Dashboard Studio v2 | XL | pending | |
 | E2.2 | AI Data Analyst v1 (LangGraph + LangChain) | XL | pending | |
 | E2.3 | Power BI at scale + PBIX via Fabric | XL | pending | |
@@ -54,6 +55,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E3.9 | Flags, canary, preview environments | M | pending | |
 | E3.10 | Data quality expectations | M | pending | |
 | E3.11 | Realtime service split | S | pending | |
+| E3.12 | Key management, credential vault, rotation | M | pending | |
 | E4.1 | Unified Task layer | L | pending | |
 | E4.2 | WhatsApp channel | XL | pending | |
 | E4.3 | Workflows, schedules, monitors | L | pending | |
@@ -75,6 +77,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E5.7 | Desktop MCP client and local connectors | M | pending | |
 | E5.8 | Multi-region readiness | M | pending | |
 | E5.9 | Embedded analytics SDK v0 | M | pending | |
+| E5.10 | Desktop data protection | M | pending | |
 | E6.1 | Orgs, RBAC, SSO, SCIM | XL | pending | |
 | E6.2 | Governance | L | pending | |
 | E6.3 | Billing, quotas, metering | L | pending | |
@@ -86,6 +89,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E6.9 | AI governance | M | pending | |
 | E6.10 | FinOps and unit economics | S | pending | |
 | E6.11 | White-label, custom domains, embeds GA | M | pending | |
+| E6.12 | Per-org keys, BYOK, crypto-shredding, compliance evidence | L | pending | |
 
 ## ADR index (create files in `docs/adr/` as decisions are made)
 
@@ -127,3 +131,5 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | 0035 | Service extraction decisions | 6 | proposed |
 | 0036 | AI tracing platform (LangSmith vs. Langfuse) | 2 | proposed |
 | 0037 | API gateway tier (AWS HTTP API vs. ALB-only vs. Kong/Envoy) | 4 | proposed |
+| 0038 | Encryption architecture: KMS CMK layout, envelope encryption, classification | 1 | proposed |
+| 0039 | BYOK / per-org keys and crypto-shredding; Nitro Enclaves evaluation | 6 | proposed |
