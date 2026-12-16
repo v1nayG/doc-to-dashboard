@@ -2,15 +2,16 @@
 
 **Theme:** Build the three flagship experiences on the Phase 1 foundation:
 Dashboard Studio v2 (instant + custom), AI Data Analyst v1 on LangGraph +
-LangChain, and Power BI Automation that handles enterprise-scale datasets and
-delivers a data-loaded PBIX through a supported path.
+LangChain, and Power BI Automation that handles larger datasets and investigates a supported
+path to a data-loaded PBIX.
 
 ## Entry state (from Phase 1)
 
 Datahouse v1 (datasets, versions, Parquet, DuckDB query API, profiles,
 relationships), BullMQ Tasks + Artifacts, S3 storage, `/api/v1` with zod,
 web shell with routes, Power BI builders in `packages/powerbi` and Desktop QA
-checklist, observability, staging/prod on ECS. ADR-0008 (PBIX strategy) accepted.
+checklist, observability, staging/prod on ECS. ADR-0008 records the PBIX
+strategy and any unresolved feasibility questions.
 
 ## Exit criteria
 
@@ -23,15 +24,18 @@ checklist, observability, staging/prod on ECS. ADR-0008 (PBIX strategy) accepted
 3. **Analyst v1** (see [ANALYST-FEATURE-PARITY.md](../ANALYST-FEATURE-PARITY.md)
    P2 scope) passes the golden eval subset ≥ 90 % with 0 ungrounded numbers;
    clarifications, sessions, model choice, add-to-dashboard work end-to-end.
-4. **Power BI**: 50 M-row / 10-table dataset exports in < 20 min on a worker
-   with 4 GB RAM; output options: (a) PBIP with Parquet-backed partitions,
-   (b) **PBIX with data** obtained via Fabric publish + refresh + export;
-   both validated (Desktop QA for PBIP, open-in-Desktop for PBIX).
+4. **Power BI**: benchmark the proposed 50 M-row / 10-table target; validate
+   PBIP projects and approved data in Desktop. A preloaded PBIX is a separate
+   goal gated on demonstrating a supported end-to-end method and licensing;
+   do not promise Fabric export or ship it as an established capability.
 5. **Datahouse v2**: recorded transformations (DSL), versions with lineage,
    diff between versions, user-defined relationships, dataset-level permissions
    within a workspace.
 6. All Phase 1 regression items still pass; new e2e flows added for Studio,
    Analyst, Power BI.
+7. **Guided build:** users can inspect sources and review intent, cleaning,
+   relationships and visual plans before generating either output; approved
+   snapshots are versioned and reproducible (E2.12).
 
 ---
 
@@ -127,18 +131,16 @@ Tasks
 - [ ] Relationship/calendar/DAX from Datahouse semantic metadata; DAX
       validation in CI via parser; measure library expanded (time
       intelligence, ratios, running totals) with tests.
-- [ ] **Fabric path** (primary for PBIX with data): service principal or
-      user-delegated auth to a Fabric workspace; Fabric REST APIs to create
-      the semantic model from TMDL definition and the report from PBIR,
-      trigger refresh (data sourced from presigned Parquet/CSV URLs or
-      OneLake upload), poll completion, then **export/download PBIX**;
-      cleanup items after download (configurable retention). Document
-      licensing requirements (Fabric capacity/PPU) in user-facing docs.
+- [ ] Investigate a supported engine-backed preloaded PBIX path, including
+      Fabric APIs as one candidate. Verify supported model/report creation,
+      refresh, export and Desktop reopening with actual data, credentials and
+      licensing before committing to a solution. Record blockers and retain
+      the PBIP path if feasibility is not established.
 - [ ] Offline path kept: PBIP ZIP with partitions + launcher; Desktop QA
       checklist each release.
 - [ ] Power BI UI: dataset selection from Datahouse, model preview
       (tables, relationships, measures), report page plan, options (PBIP /
-      PBIX via Fabric), task progress, artifact download, "open in Desktop"
+      PBIX only if validated), task progress, artifact download, "open in Desktop"
       instructions.
 - [ ] Benchmarks recorded in `docs/benchmarks/powerbi.md`: 1 M / 10 M / 50 M
       rows × tables, time, memory, output size.
@@ -146,10 +148,10 @@ Tasks
       ranges, partial-failure reporting, benchmarks).
 
 Tests / acceptance
-- 50 M-row export under 20 min / 4 GB; PBIX from Fabric opens in Desktop with
-  data (manual QA + file-size/row-count assertions via XMLA or the Fabric
-  execute-queries API); PBIP QA signed off for the three reference datasets
-  plus one 10-table model.
+- Record 50 M-row benchmark results against the proposed 20 min / 4 GB
+  target. Sign off PBIP Desktop QA for the reference datasets and a
+  10-table model. If a supported PBIX method is proven, open it in Desktop
+  and independently verify row counts and data; otherwise record the gap.
 
 Dependencies: Phase 1 E1.7; E2.4 (transform DSL reuse).
 
@@ -324,13 +326,40 @@ E2.4, E2.7.
 
 ---
 
+### E2.12 — User-directed build workbench, both outputs (XL)
+
+Implement [USER-DIRECTED-BUILD-WORKFLOW.md](../USER-DIRECTED-BUILD-WORKFLOW.md)
+on top of E2.1, E2.3, E2.4, E2.7 and the Phase 1 draft/preview. Scope is
+shared preparation and intent, not a rewrite of either renderer.
+
+Tasks
+- [ ] Build stage-based UI: goal, source and sheet selection, paged data and
+      source preview, editable preparation, relationship model, visual plan,
+      generation and iteration. Offer both prompts and manual controls.
+- [ ] Add owner-scoped BuildSession drafts and versioned recipes, model/plan
+      revisions, approvals and immutable BuildSnapshots; protect updates with
+      revision checks, idempotency and stale-approval detection.
+- [ ] Implement LangGraph/LangChain proposal and clarification flows with
+      schema-validated diffs, previews and explicit approval. No AI-proposed
+      mutation runs directly; mark sampled evidence and surface rejects.
+- [ ] Feed the same approved snapshots into Studio and Power BI; make
+      unsupported requests visible and verify transformations reach the model.
+- [ ] Run the representative workbook, relationship ambiguity,
+      user-requested visualization, stale/concurrency, security and Desktop
+      end-to-end tests specified in the workflow.
+
+Acceptance: a user can preview data, approve only selected changes, request
+specific visuals and revise them for both targets; correct known-fixture
+results are verified without losing prior versions or silently substituting
+unsupported features. Track actual user task success against a baseline.
+
 ## Milestones
 
 | Increment | Months | Demo |
 |-----------|--------|------|
 | 2.A | 7–8 | DashboardSpec + compiler + Instant Dashboard; Analyst graph answering SQL questions with grounding; transform DSL executing |
 | 2.B | 9–10 | Custom dashboards via NL + editor with interactions; Analyst sessions/clarify/add-to-dashboard; Power BI Parquet partitions + 50 M benchmark |
-| 2.C | 11–12 | Fabric PBIX path end-to-end; lineage/diff/permissions; eval ≥ 90 %; full web experience; Phase 2 exit review |
+| 2.C | 11–12 | Guided workbench and both output paths; PBIX feasibility decision; lineage/diff/permissions; full web experience; Phase 2 exit review |
 
 ## Dependencies graph
 
@@ -370,9 +399,11 @@ multi-table auto-joins, memory, connectors, desktop.
 | E2.9 Templates/samples/onboarding | pending | |
 | E2.10 Performance engineering | pending | |
 | E2.11 Document understanding pipeline | pending | |
+| E2.12 User-directed workbench, both outputs | pending | |
 
 ## Handoff to Phase 3
 
 Phase 3 assumes: `DashboardSpec v1`, the Analyst graph with a tool registry
 ready for `python_exec`/`forecast`/`ml_*`/`report_draft`, transform DSL,
-Artifacts, and Power BI PBIX path all shipped and under test.
+Artifacts, and a Desktop-validated PBIP path. A preloaded PBIX remains
+conditional on a demonstrated supported method.

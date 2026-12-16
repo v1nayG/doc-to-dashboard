@@ -142,6 +142,13 @@ Good afternoon, Vinay                                   [+ New ▾] [Upload]
 
 ### 5.2 Datahouse — dataset page
 
+The guided data workbench, source preview, stage prompts, proposal review
+and approval states are specified in
+[USER-DIRECTED-BUILD-WORKFLOW.md](./USER-DIRECTED-BUILD-WORKFLOW.md).
+Users can inspect source sheets/pages, choose data, review cleaning and
+relationships, then build either a native dashboard or Power BI project.
+Samples and full-data results must be clearly distinguished.
+
 ```text
 sales_2025  v3 (latest) ▾   2,104,338 rows · 27 cols · Parquet 86 MB      [Query] [Transform] [Build ▾] [Share]
 Tabs: Overview | Schema | Profile | Preview | Versions | Transforms | Lineage | Relationships | Metrics
@@ -206,7 +213,7 @@ Steps: ① Datasets ② Model ③ Report ④ Export
 │ [Sales]──*──1──[Customers]         ││ Total Revenue = SUM(Sales[Revenue])  │
 │   └──*──1──[Date]  [Products]──1─* ││ Margin % = DIVIDE(...)   [validate ✓]│
 └────────────────────────────────────┘└─────────────────────────────────────┘
-④ Export: (•) PBIP project (offline)   ( ) PBIX with data via Fabric (needs connected workspace)
+④ Export: (•) PBIP project (requirements shown)   ( ) PBIX with data (only if supported and validated)
    Partitions: Sales 12 Parquet files (date) · incremental refresh ✓ · size est. 1.4 GB
    [Start export]  → task progress → artifact card: Download · Open instructions · QA checklist
 ```

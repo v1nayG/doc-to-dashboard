@@ -36,7 +36,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E1.15 | Encryption and data-protection baseline | M | pending | |
 | E2.1 | Dashboard Studio v2 | XL | pending | |
 | E2.2 | AI Data Analyst v1 (LangGraph + LangChain) | XL | pending | |
-| E2.3 | Power BI at scale + PBIX via Fabric | XL | pending | |
+| E2.3 | Power BI at scale + PBIX feasibility | XL | pending | |
 | E2.4 | Datahouse v2 (transforms, lineage, permissions) | L | pending | |
 | E2.5 | Web experience (Studio, Analyst, Power BI) | L | pending | |
 | E2.6 | AI platform hygiene | M | pending | |
@@ -45,6 +45,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | E2.9 | Templates, samples, onboarding v1 | S | pending | |
 | E2.10 | Performance engineering | M | pending | |
 | E2.11 | Document understanding pipeline (classifier, structure recovery, templates) | L | pending | |
+| E2.12 | User-directed workbench for Studio and Power BI | XL | pending | |
 | E3.1 | Document generation engine | XL | pending | |
 | E3.2 | Report composition | L | pending | |
 | E3.3 | Python sandbox | XL | pending | |
@@ -103,7 +104,7 @@ Per-epic task checklists live in each phase `PLAN.md`.
 | 0005 | BullMQ on Redis; Task persisted in Mongo | 1 | proposed |
 | 0006 | DuckDB + Parquet analytical engine | 1 | proposed |
 | 0007 | Datahouse model | 1 | proposed |
-| 0008 | Preloaded PBIX strategy (Fabric primary, PBIP fallback) | 1 | proposed |
+| 0008 | Preloaded PBIX strategy and PBIP fallback | 1 | proposed |
 | 0010 | LangGraph + LangChain for the Analyst | 2 | accepted at planning |
 | 0011 | DashboardSpec v1 | 2 | proposed |
 | 0012 | Query compiler and cache | 2 | proposed |

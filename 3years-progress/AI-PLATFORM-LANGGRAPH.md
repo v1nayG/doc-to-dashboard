@@ -34,6 +34,10 @@ ingestion, Power BI builders, renderers) are *not* graphs; graphs call them.
 Package layout: `packages/agents/{runtime,graphs,tools,prompts,evals}`.
 The cloud API/worker and the desktop app both import it with different
 `ExecutionBackend`, `ModelProvider`, and `Checkpointer` implementations.
+For dashboard and Power BI builds, use the user-directed workflow in
+[USER-DIRECTED-BUILD-WORKFLOW.md](./USER-DIRECTED-BUILD-WORKFLOW.md):
+AI proposes structured changes, while explicit user approval and validated
+execution control transformations, relationships and output plans.
 
 ---
 

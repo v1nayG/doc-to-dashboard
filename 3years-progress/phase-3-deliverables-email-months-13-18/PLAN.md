@@ -9,7 +9,8 @@ scales out on AWS with IaC, autoscaling, and secrets management.
 ## Entry state (from Phase 2)
 
 Studio v2 with `DashboardSpec`, Analyst v1 graph + tools, Datahouse v2
-(transforms, lineage), Power BI PBIP/PBIX paths, Artifacts, Tasks, ECS
+(transforms, lineage), a validated Power BI PBIP path (PBIX only if feasibility
+was proven), Artifacts, Tasks, ECS
 staging/prod (fixed capacity).
 
 ## Exit criteria

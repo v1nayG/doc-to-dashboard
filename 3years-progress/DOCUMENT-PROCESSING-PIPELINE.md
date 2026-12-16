@@ -4,6 +4,8 @@ Design for how **user documents become DocDash dashboards**. This is the
 Dashboard Studio / Datahouse path, not the Power BI automation path; the two
 share Datahouse, the extraction workers, and the AI platform, but produce
 different outputs (a `DashboardSpec` here; a TMDL/PBIR project there).
+For user intent, review and approval at every stage, follow
+[USER-DIRECTED-BUILD-WORKFLOW.md](./USER-DIRECTED-BUILD-WORKFLOW.md).
 
 ---
 
@@ -14,7 +16,7 @@ Multer disk upload (≤5 × 20 MB)
   → ocrService.extractText()           # PDF/DOCX/PPTX/TXT/JSON → text; XLSX → "Sheet: …\n<csv>"; CSV → JSON text; images → Tesseract
   → aiService.extractDashboardData()   # ≤8k chars: TF-IDF RAG context → one LLM call
                                         # >8k chars: split into ≤4 sections → parallel LLM calls → chunkMerger
-  → LLM returns { kpis[], charts[], tables[] } with VALUES INVENTED BY THE MODEL
+  → LLM returns { kpis[], charts[], tables[] } with values that are not independently verified
   → chunker + embeddings → vector store (for chat)
   → Document.dashboardData saved as an untyped blob
 ```
@@ -23,11 +25,11 @@ Problems this design fixes:
 
 | Issue | Consequence |
 |-------|-------------|
-| Spreadsheets are flattened to text and sampled by TF-IDF | Large/medium tables are truncated; totals and trends are approximate or wrong |
-| The LLM computes every KPI/chart value | Numbers are not reproducible, not auditable, drift between runs |
+| Spreadsheets are flattened to text and may be filtered by TF-IDF | Source rows may be omitted from model context; totals and trends can be wrong |
+| The LLM extracts or computes KPI/chart values without independent verification | Numbers may be wrong or vary between runs |
 | One prompt for all document kinds | Bank statements, invoices, decks, reports, and datasets get the same treatment |
 | No intermediate structured artifact | Nothing can be reused by Analyst, Power BI, reports; no lineage |
-| Synchronous request path | Timeouts on large files; no retry/resume |
+| Main UI uses synchronous uploads; optional async queue is in-process | Long requests can time out; queued work is not durable across restarts |
 
 Design rule going forward: **AI reads, classifies, plans, and narrates;
 deterministic code extracts, computes, and renders.**
@@ -117,6 +119,9 @@ per-stage timeouts and artifacts (intermediate JSON/Parquet in `scratch` or
   `KeyValue[]`, `Section[]`.
 
 ### Stage 4 — Normalize → Datahouse
+- Preserve an unchanged extracted version first. User-directed selection and
+  proposed transformations require review and approval before any
+  potentially lossy change; previews disclose sample versus full-data scope.
 - Every `ExtractedTable` with confidence ≥ threshold becomes a
   `DatasetVersion` (Parquet) in the project; low-confidence tables are kept
   as "candidate tables" the user can promote; key-values become a one-row
@@ -137,8 +142,14 @@ per-stage timeouts and artifacts (intermediate JSON/Parquet in `scratch` or
 - Text index: sections/paragraphs chunked with locators → embeddings →
   vector store (for chat and for narrative grounding).
 - Output: `Profile`, `Relationship[]`, column roles, chunks.
+- Detected relationships are suggestions until approved; show validation
+  evidence, ambiguity and fan-out risks before downstream use.
 
 ### Stage 6 — Dashboard planning
+- Guided builds start with the user's goals and retain their requested
+  metrics, fields, filters, exclusions and preferred visual types through
+  subsequent steps. Clarify missing or ambiguous requirements and let the
+  user review the plan before generation.
 - **Instant Dashboard (deterministic planner, P2 E2.1)**: scoring rules over
   roles/profiles choose measures, dimensions, time grain, 4–6 KPIs
   (totals, averages, growth, counts, min/max where meaningful), 6–10 visuals
@@ -205,7 +216,7 @@ per-stage timeouts and artifacts (intermediate JSON/Parquet in `scratch` or
 | Date parse rate | ≥ 95 % | same as above |
 | Instant plan coverage (≥ 1 KPI + ≥ 3 visuals) | met | fall back to AI planner / document dashboard |
 | Number grounding in narrative | 100 % | drop sentence; log |
-| Stage SLOs | 5 MB PDF < 60 s; 50 MB XLSX < 120 s; 1 GB CSV < 10 min | alert; degrade (skip OCR/vision) |
+| Stage SLOs (proposed, unbenchmarked) | 5 MB PDF < 60 s; 50 MB XLSX < 120 s; 1 GB CSV < 10 min | alert and report delay; never silently skip required extraction |
 
 Golden corpus (`apps/api/test/ingest/corpus/`): ≥ 100 documents across kinds
 and domains with expected tables, KPIs, and visual types; nightly CI compares

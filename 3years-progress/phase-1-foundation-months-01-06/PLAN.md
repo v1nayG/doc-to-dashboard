@@ -232,8 +232,14 @@ Dependencies: E1.3, E1.4.
 Implements Stages 0, 2a, 4, 5, 7 (datasets only) and the legacy adapter of
 [DOCUMENT-PROCESSING-PIPELINE.md](../DOCUMENT-PROCESSING-PIPELINE.md);
 non-tabular documents keep the current text path until Phase 2.
+Lay the foundation for the guided build in
+[USER-DIRECTED-BUILD-WORKFLOW.md](../USER-DIRECTED-BUILD-WORKFLOW.md).
 
 Tasks
+- [ ] Behind a flag, record an optional goal and source selection in a
+      durable, owner-scoped build draft; provide a bounded source preview
+      once Datahouse storage is available. Preserve the existing instant flow.
+      Do not imply cleaning or model approvals work until Phase 2 ships them.
 - [ ] For tabular uploads, `aiService.extractDashboardData` receives the
       **profile + sample rows + schema**, not the raw text dump, and the
       generated KPIs/charts carry `datasetRef` + field bindings where the model
@@ -273,10 +279,10 @@ Tasks
       PBIR JSON validated against Microsoft's published schemas; DAX syntax
       checked with a parser (e.g. `dax-parser` or Tabular Editor CLI if
       licensed) in CI.
-- [ ] Decide and document the preloaded-PBIX strategy (executed in Phase 2):
-      ADR-0008 comparing (a) Fabric REST publish + export, (b) Windows build
-      worker driving Desktop, (c) PBIP-only. Recommendation in this plan: (a)
-      as primary, (c) as offline fallback; (b) rejected as unsupported.
+- [ ] Investigate and document the preloaded-PBIX strategy: ADR-0008
+      compares supported engine-backed options, licensing, feasibility and
+      PBIP fallback. Do not assume Fabric APIs or GUI automation can reliably
+      create a preloaded PBIX; defer implementation until validated.
 
 Tests / acceptance
 - Desktop QA checklist signed off for all three reference datasets.

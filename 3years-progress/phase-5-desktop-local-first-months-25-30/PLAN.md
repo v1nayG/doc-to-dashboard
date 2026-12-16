@@ -107,6 +107,11 @@ Dependencies: E5.1.
 ### E5.3 — Desktop product experiences (L)
 
 Tasks
+- [ ] Implement the local-first guided workbench in
+      [USER-DIRECTED-BUILD-WORKFLOW.md](../USER-DIRECTED-BUILD-WORKFLOW.md):
+      inspect local files, prompt or manually select/prepare data, approve
+      relationships and preview plans for both outputs. Reuse shared recipe
+      and snapshot contracts; local content stays local unless consented.
 - [ ] Projects home (local), recent files, drag-and-drop import, dataset pages
       (schema/profile/preview/versions), transform builder, Studio editor,
       Analyst chat (local tools; cloud model optional), Reports (PDF/XLSX/PPTX),

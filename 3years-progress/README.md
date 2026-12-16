@@ -14,7 +14,7 @@ the progress tracker without needing the original conversation.
 | Phase | Months | Theme | Folder |
 |------|--------|-------|--------|
 | 1 | 01–06 | Foundation: modular backend, Cloudflare edge + tenancy, object storage, queues, realtime, Datahouse v1, AI groundwork, Power BI merge | [phase-1-foundation-months-01-06](./phase-1-foundation-months-01-06/PLAN.md) |
-| 2 | 07–12 | Product core: Dashboard Studio v2, AI Data Analyst v1 + agents runtime (LangGraph), Power BI at scale (Fabric path), collaboration v1, performance | [phase-2-product-core-months-07-12](./phase-2-product-core-months-07-12/PLAN.md) |
+| 2 | 07–12 | Product core: guided builds for Studio and Power BI, AI Data Analyst v1 + LangGraph, Power BI scalability and PBIX feasibility, collaboration, performance | [phase-2-product-core-months-07-12](./phase-2-product-core-months-07-12/PLAN.md) |
 | 3 | 13–18 | Deliverables & channels: PDF/XLSX/PPTX generation, email, scheduling, Python sandbox, event bus, flags/canary, data quality, cloud scale-out | [phase-3-deliverables-email-months-13-18](./phase-3-deliverables-email-months-13-18/PLAN.md) |
 | 4 | 19–24 | Delegation & openness: unified Task layer, WhatsApp, MCP server + client, API gateway tier, semantic layer, Analyst v2, CRDT co-editing, PWA | [phase-4-tasks-whatsapp-mcp-months-19-24](./phase-4-tasks-whatsapp-mcp-months-19-24/PLAN.md) |
 | 5 | 25–30 | Desktop: shared core packages, Tauri 2 local-first Windows app, local Power BI, desktop MCP, multi-region readiness, embedded analytics | [phase-5-desktop-local-first-months-25-30](./phase-5-desktop-local-first-months-25-30/PLAN.md) |
@@ -32,6 +32,7 @@ Cross-phase specifications (read alongside the phase plans):
 | [UI-UX-DESIGN.md](./UI-UX-DESIGN.md) | Information architecture, app shell, design system, wireframes for Home, Datahouse, Studio, Analyst, Power BI, Reports, Task Center, Integrations, Settings; channel UX; responsive/desktop; a11y gates |
 | [DATA-PROTECTION-ENCRYPTION.md](./DATA-PROTECTION-ENCRYPTION.md) | Data classification, encryption in transit/at rest/in use, envelope encryption for secrets, key management (KMS, rotation, separation of duties), desktop encryption, retention/deletion/crypto-shredding, per-org keys and BYOK, verification and compliance mapping |
 | [DOCUMENT-PROCESSING-PIPELINE.md](./DOCUMENT-PROCESSING-PIPELINE.md) | How user documents become DocDash dashboards: current AI-only flow and its problems, the 10-stage target pipeline (intake, classify, extract by kind, structure recovery, Datahouse normalization, profiling, deterministic + AI planning, deterministic computation, grounded narrative, validation), batch behaviour, quality gates, golden corpus, relationship to the Power BI pipeline and the MCP client lineage |
+| [USER-DIRECTED-BUILD-WORKFLOW.md](./USER-DIRECTED-BUILD-WORKFLOW.md) | Guided prompts and manual controls for source inspection, cleaning, modeling and visual design, shared across DocDash and Power BI; UI, backend contracts, approvals, versioning and tests |
 
 ---
 
@@ -172,7 +173,7 @@ flowchart TB
         AIW["AI workflows"]
         PyBox["Python sandbox executor"]
         Render["PDF/XLSX/PPTX renderers"]
-        PBIW["Power BI build + Fabric publish"]
+        PBIW["Power BI build + validated export path"]
         Sched["Scheduler / repeatables"]
         Deliver["Email/WhatsApp delivery"]
     end
@@ -206,7 +207,7 @@ flowchart TB
 | Datahouse | Files, datasets, versions, schemas, profiles, transformations, relationships, lineage, semantic metrics | Visual layout, prose generation |
 | Dashboard Studio | Dashboard spec (versioned JSON), visual recommendation, NL dashboard planning, editor, PNG/PDF export | Data storage, numeric computation |
 | AI Data Analyst | LangGraph agent: investigation planning, tool calls (SQL/stats/Python/ML/chart), interpretation, report drafting, workflows | Executing math itself (delegates to DuckDB/Python sandbox) |
-| Power BI Automation | Model (TMDL), report (PBIR), DAX, packaging, Desktop/Fabric publish, PBIX retrieval | Dataset cleaning logic (reuses Datahouse transforms) |
+| Power BI Automation | Model (TMDL), report (PBIR), DAX, packaging, Desktop validation; PBIX path subject to feasibility | Dataset cleaning logic (reuses approved Datahouse transforms) |
 | Document generation | Report spec → PDF/XLSX/PPTX renderers, templates, artifact storage | Deciding what is in the report (Analyst/Studio do) |
 | Task + Delivery layer | Intent → Task, status, confirmations, retries, delivery adapters (web, email, WhatsApp) | Analytical logic |
 | MCP server/client | Scoped exposure of DocDash capabilities; connecting external sources/tools | Business logic |
